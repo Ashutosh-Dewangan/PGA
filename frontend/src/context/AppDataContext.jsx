@@ -1,3 +1,4 @@
+
 import { useMemo, useCallback } from 'react';
 import { AppDataContext } from './contexts';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -37,29 +38,39 @@ const DEFAULT_ACTIVITY = {
 };
 
 export function AppDataProvider({ children }) {
+  // Array-based data
   const [tasks, setTasks] = useLocalStorage(STORAGE_KEYS.TASKS, INITIAL_TASKS);
   const [goals, setGoals] = useLocalStorage(STORAGE_KEYS.GOALS, INITIAL_GOALS);
   const [moodEntries, setMoodEntries] = useLocalStorage(STORAGE_KEYS.MOODS, INITIAL_MOODS);
   const [journalEntries, setJournalEntries] = useLocalStorage(STORAGE_KEYS.JOURNAL, INITIAL_JOURNAL);
   const [notes, setNotes] = useLocalStorage(STORAGE_KEYS.NOTES, INITIAL_NOTES);
   const [reflections, setReflections] = useLocalStorage(STORAGE_KEYS.REFLECTIONS, INITIAL_REFLECTIONS);
-  const [conversations, setConversations] = useLocalStorage(
-    STORAGE_KEYS.CONVERSATIONS,
-    INITIAL_CONVERSATIONS
+  const [conversations, setConversations] = useLocalStorage(STORAGE_KEYS.CONVERSATIONS, INITIAL_CONVERSATIONS);
+  const [notifications, setNotifications] = useLocalStorage(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS);
+
+  // Object-based data
+  const [learningState, setLearningState] = useLocalStorage(
+    STORAGE_KEYS.LEARNING,
+    DEFAULT_LEARNING
   );
-  const [learningState, setLearningState] = useLocalStorage(STORAGE_KEYS.LEARNING, DEFAULT_LEARNING);
-  const [activityLog, setActivityLog] = useLocalStorage(STORAGE_KEYS.ACTIVITY, DEFAULT_ACTIVITY);
-  const [settings, setSettings] = useLocalStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
-  const [notifications, setNotifications] = useLocalStorage(
-    STORAGE_KEYS.NOTIFICATIONS,
-    INITIAL_NOTIFICATIONS
+
+  const [activityLog, setActivityLog] = useLocalStorage(
+    STORAGE_KEYS.ACTIVITY,
+    DEFAULT_ACTIVITY
+  );
+
+  const [settings, setSettings] = useLocalStorage(
+    STORAGE_KEYS.SETTINGS,
+    DEFAULT_SETTINGS
   );
 
   // Tasks
   const toggleTask = useCallback(
     (id) => {
       setTasks((prev) =>
-        prev.map((task) => (task.id === id ? { ...task, done: !task.done } : task))
+        prev.map((task) =>
+          task.id === id ? { ...task, done: !task.done } : task
+        )
       );
     },
     [setTasks]
@@ -69,6 +80,7 @@ export function AppDataProvider({ children }) {
     (text) => {
       const trimmed = text.trim();
       if (!trimmed) return;
+
       setTasks((prev) => [
         ...prev,
         { id: `task-${Date.now()}`, text: trimmed, done: false },
@@ -79,7 +91,7 @@ export function AppDataProvider({ children }) {
 
   const deleteTask = useCallback(
     (id) => {
-      setTasks((prev) => prev.filter((t) => t.id !== id));
+      setTasks((prev) => prev.filter((task) => task.id !== id));
     },
     [setTasks]
   );
@@ -98,6 +110,7 @@ export function AppDataProvider({ children }) {
         completed: Number(goalInput.progress ?? 0) >= 100,
         createdAt: getTodayISO(),
       };
+
       setGoals((prev) => [newGoal, ...prev]);
     },
     [setGoals]
@@ -106,15 +119,24 @@ export function AppDataProvider({ children }) {
   const updateGoal = useCallback(
     (id, updates) => {
       setGoals((prev) =>
-        prev.map((g) => {
-          if (g.id !== id) return g;
-          const next = { ...g, ...updates };
+        prev.map((goal) => {
+          if (goal.id !== id) return goal;
+
+          const next = { ...goal, ...updates };
+
           if (typeof updates.progress === 'number') {
             next.completed = updates.progress >= 100;
           }
-          if (typeof updates.completed === 'boolean' && updates.progress === undefined) {
-            next.progress = updates.completed ? 100 : Math.min(g.progress, 75);
+
+          if (
+            typeof updates.completed === 'boolean' &&
+            updates.progress === undefined
+          ) {
+            next.progress = updates.completed
+              ? 100
+              : Math.min(goal.progress, 75);
           }
+
           return next;
         })
       );
@@ -124,7 +146,7 @@ export function AppDataProvider({ children }) {
 
   const deleteGoal = useCallback(
     (id) => {
-      setGoals((prev) => prev.filter((g) => g.id !== id));
+      setGoals((prev) => prev.filter((goal) => goal.id !== id));
     },
     [setGoals]
   );
@@ -140,6 +162,7 @@ export function AppDataProvider({ children }) {
         note: note.trim(),
         createdAt: new Date().toISOString(),
       };
+
       setMoodEntries((prev) => [entry, ...prev]);
     },
     [setMoodEntries]
@@ -147,7 +170,7 @@ export function AppDataProvider({ children }) {
 
   const deleteMoodEntry = useCallback(
     (id) => {
-      setMoodEntries((prev) => prev.filter((m) => m.id !== id));
+      setMoodEntries((prev) => prev.filter((entry) => entry.id !== id));
     },
     [setMoodEntries]
   );
@@ -156,6 +179,7 @@ export function AppDataProvider({ children }) {
   const addJournalEntry = useCallback(
     ({ title, content, mood }) => {
       const now = new Date().toISOString();
+
       setJournalEntries((prev) => [
         {
           id: `journal-${Date.now()}`,
@@ -174,9 +198,12 @@ export function AppDataProvider({ children }) {
   const updateJournalEntry = useCallback(
     (id, updates) => {
       const now = new Date().toISOString();
+
       setJournalEntries((prev) =>
         prev.map((entry) =>
-          entry.id === id ? { ...entry, ...updates, updatedAt: now } : entry
+          entry.id === id
+            ? { ...entry, ...updates, updatedAt: now }
+            : entry
         )
       );
     },
@@ -185,7 +212,9 @@ export function AppDataProvider({ children }) {
 
   const deleteJournalEntry = useCallback(
     (id) => {
-      setJournalEntries((prev) => prev.filter((entry) => entry.id !== id));
+      setJournalEntries((prev) =>
+        prev.filter((entry) => entry.id !== id)
+      );
     },
     [setJournalEntries]
   );
@@ -194,6 +223,7 @@ export function AppDataProvider({ children }) {
   const addNote = useCallback(
     ({ title, content, category, pinned = false }) => {
       const now = new Date().toISOString();
+
       setNotes((prev) => [
         {
           id: `note-${Date.now()}`,
@@ -213,9 +243,12 @@ export function AppDataProvider({ children }) {
   const updateNote = useCallback(
     (id, updates) => {
       const now = new Date().toISOString();
+
       setNotes((prev) =>
         prev.map((note) =>
-          note.id === id ? { ...note, ...updates, updatedAt: now } : note
+          note.id === id
+            ? { ...note, ...updates, updatedAt: now }
+            : note
         )
       );
     },
@@ -229,19 +262,29 @@ export function AppDataProvider({ children }) {
     [setNotes]
   );
 
-  // Daily Reflections
+  // Daily reflections
   const saveReflection = useCallback(
     ({ date = getTodayISO(), gratitude, wentWell, couldImprove, feelingToday }) => {
       const now = new Date().toISOString();
+
       setReflections((prev) => {
-        const exists = prev.find((r) => r.date === date);
+        const exists = prev.find((reflection) => reflection.date === date);
+
         if (exists) {
-          return prev.map((r) =>
-            r.date === date
-              ? { ...r, gratitude, wentWell, couldImprove, feelingToday, updatedAt: now }
-              : r
+          return prev.map((reflection) =>
+            reflection.date === date
+              ? {
+                  ...reflection,
+                  gratitude,
+                  wentWell,
+                  couldImprove,
+                  feelingToday,
+                  updatedAt: now,
+                }
+              : reflection
           );
         }
+
         return [
           {
             id: `ref-${Date.now()}`,
@@ -263,12 +306,17 @@ export function AppDataProvider({ children }) {
   const toggleBookmark = useCallback(
     (articleId) => {
       setLearningState((prev) => {
-        const exists = prev.bookmarks.includes(articleId);
+        const bookmarks = Array.isArray(prev?.bookmarks)
+          ? prev.bookmarks
+          : [];
+
+        const exists = bookmarks.includes(articleId);
+
         return {
           ...prev,
           bookmarks: exists
-            ? prev.bookmarks.filter((id) => id !== articleId)
-            : [...prev.bookmarks, articleId],
+            ? bookmarks.filter((id) => id !== articleId)
+            : [...bookmarks, articleId],
         };
       });
     },
@@ -278,24 +326,29 @@ export function AppDataProvider({ children }) {
   const toggleArticleCompleted = useCallback(
     (articleId) => {
       setLearningState((prev) => {
-        const exists = prev.completed.includes(articleId);
+        const completed = Array.isArray(prev?.completed)
+          ? prev.completed
+          : [];
+
+        const exists = completed.includes(articleId);
+
         return {
           ...prev,
           completed: exists
-            ? prev.completed.filter((id) => id !== articleId)
-            : [...prev.completed, articleId],
+            ? completed.filter((id) => id !== articleId)
+            : [...completed, articleId],
         };
       });
     },
     [setLearningState]
   );
 
-  // Activity Log
+  // Activity log
   const recordActivity = useCallback(
     (field) => {
       setActivityLog((prev) => ({
         ...prev,
-        [field]: (prev[field] || 0) + 1,
+        [field]: (prev?.[field] || 0) + 1,
       }));
     },
     [setActivityLog]
@@ -305,25 +358,33 @@ export function AppDataProvider({ children }) {
   const markNotificationRead = useCallback(
     (id) => {
       setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+        prev.map((notification) =>
+          notification.id === id
+            ? { ...notification, read: true }
+            : notification
+        )
       );
     },
     [setNotifications]
   );
 
   const markAllNotificationsRead = useCallback(() => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifications((prev) =>
+      prev.map((notification) => ({ ...notification, read: true }))
+    );
   }, [setNotifications]);
 
-  // Clear local data (leaves clean empty arrays so empty states can be experienced!)
+  // Clear local data
   const clearLocalData = useCallback(() => {
     clearAllPGAData({ preserveAuth: true });
+
     setTasks([]);
     setGoals([]);
     setMoodEntries([]);
     setJournalEntries([]);
     setNotes([]);
     setReflections([]);
+
     setConversations([
       {
         id: `conv-${Date.now()}`,
@@ -342,8 +403,13 @@ export function AppDataProvider({ children }) {
         ],
       },
     ]);
+
     setLearningState({ bookmarks: [], completed: [] });
-    setActivityLog({ focusSessions: 0, breathingSessions: 0, groundingSessions: 0 });
+    setActivityLog({
+      focusSessions: 0,
+      breathingSessions: 0,
+      groundingSessions: 0,
+    });
     setSettings(DEFAULT_SETTINGS);
     setNotifications([]);
   }, [
@@ -360,6 +426,7 @@ export function AppDataProvider({ children }) {
     setNotifications,
   ]);
 
+  // Restore sample data
   const restoreSampleData = useCallback(() => {
     setTasks(INITIAL_TASKS);
     setGoals(INITIAL_GOALS);
@@ -461,5 +528,9 @@ export function AppDataProvider({ children }) {
     ]
   );
 
-  return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
+  return (
+    <AppDataContext.Provider value={value}>
+      {children}
+    </AppDataContext.Provider>
+  );
 }
