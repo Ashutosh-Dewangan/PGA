@@ -1,0 +1,28 @@
+import {
+  Home,
+  MessageCircle,
+  BookOpen,
+  Target,
+  TrendingUp,
+  GraduationCap,
+  Coffee,
+  LifeBuoy,
+  Settings,
+} from 'lucide-react';
+
+export const PRIMARY_NAV_ITEMS = [
+  { path: '/dashboard', label: 'Dashboard', icon: Home },
+  { path: '/companion', label: 'AI Companion', icon: MessageCircle },
+  { path: '/space', label: 'My Space', icon: BookOpen },
+  { path: '/goals', label: 'My Goals', icon: Target },
+  { path: '/progress', label: 'My Progress', icon: TrendingUp },
+  { path: '/learn', label: 'Learn & Grow', icon: GraduationCap },
+  { path: '/break', label: 'Take a Break', icon: Coffee },
+  { path: '/support', label: 'Find Support', icon: LifeBuoy },
+];
+
+export const BOTTOM_NAV_ITEMS = [
+  { path: '/settings', label: 'Settings', icon: Settings },
+];
+
+export const ALL_NAV_ITEMS = [...PRIMARY_NAV_ITEMS, ...BOTTOM_NAV_ITEMS];
