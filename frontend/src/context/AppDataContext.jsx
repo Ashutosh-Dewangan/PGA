@@ -1,11 +1,9 @@
-
-import { useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppDataContext } from './contexts';
+import { useAuth } from '../hooks/useAppContexts';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { STORAGE_KEYS, clearAllPGAData } from '../utils/storage';
 import {
-  INITIAL_TASKS,
-  INITIAL_GOALS,
   INITIAL_MOODS,
   INITIAL_JOURNAL,
   INITIAL_NOTES,
@@ -14,6 +12,17 @@ import {
   INITIAL_NOTIFICATIONS,
 } from '../data/seedData';
 import { getTodayISO } from '../utils/dateUtils';
+import {
+  fetchUserTasks,
+  createTaskForUser,
+  updateTaskForUser,
+  deleteTaskForUser,
+  fetchUserGoals,
+  createGoalForUser,
+  updateGoalForUser,
+  deleteGoalForUser,
+  formatSupabaseError,
+} from '../services/tasksGoalsService';
 
 const DEFAULT_SETTINGS = {
   language: 'English (India)',
@@ -38,120 +47,301 @@ const DEFAULT_ACTIVITY = {
 };
 
 export function AppDataProvider({ children }) {
-  // Array-based data
-  const [tasks, setTasks] = useLocalStorage(STORAGE_KEYS.TASKS, INITIAL_TASKS);
-  const [goals, setGoals] = useLocalStorage(STORAGE_KEYS.GOALS, INITIAL_GOALS);
+  const { user } = useAuth();
+  const userId = user?.id || null;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+
+  // Supabase-backed Tasks state
+  const [tasksState, setTasksState] = useState({
+    ownerId: null,
+    items: [],
+    error: '',
+    refreshing: false,
+  });
+
+  // Supabase-backed Goals state
+  const [goalsState, setGoalsState] = useState({
+    ownerId: null,
+    items: [],
+    error: '',
+    refreshing: false,
+  });
+
+  // Remaining local modules (unchanged in Phase 7)
   const [moodEntries, setMoodEntries] = useLocalStorage(STORAGE_KEYS.MOODS, INITIAL_MOODS);
   const [journalEntries, setJournalEntries] = useLocalStorage(STORAGE_KEYS.JOURNAL, INITIAL_JOURNAL);
   const [notes, setNotes] = useLocalStorage(STORAGE_KEYS.NOTES, INITIAL_NOTES);
   const [reflections, setReflections] = useLocalStorage(STORAGE_KEYS.REFLECTIONS, INITIAL_REFLECTIONS);
-  const [conversations, setConversations] = useLocalStorage(STORAGE_KEYS.CONVERSATIONS, INITIAL_CONVERSATIONS);
-  const [notifications, setNotifications] = useLocalStorage(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS);
-
-  // Object-based data
+  const [conversations, setConversations] = useLocalStorage(
+    STORAGE_KEYS.CONVERSATIONS,
+    INITIAL_CONVERSATIONS
+  );
+  const [notifications, setNotifications] = useLocalStorage(
+    STORAGE_KEYS.NOTIFICATIONS,
+    INITIAL_NOTIFICATIONS
+  );
   const [learningState, setLearningState] = useLocalStorage(
     STORAGE_KEYS.LEARNING,
     DEFAULT_LEARNING
   );
-
   const [activityLog, setActivityLog] = useLocalStorage(
     STORAGE_KEYS.ACTIVITY,
     DEFAULT_ACTIVITY
   );
-
   const [settings, setSettings] = useLocalStorage(
     STORAGE_KEYS.SETTINGS,
     DEFAULT_SETTINGS
   );
 
-  // Tasks
-  const toggleTask = useCallback(
-    (id) => {
-      setTasks((prev) =>
-        prev.map((task) =>
-          task.id === id ? { ...task, done: !task.done } : task
-        )
-      );
+  // Load Tasks & Goals whenever authenticated user changes
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+
+    const loadTasks = async () => {
+      try {
+        const items = await fetchUserTasks(userId);
+        if (!active || userIdRef.current !== userId) return;
+        setTasksState({ ownerId: userId, items, error: '', refreshing: false });
+      } catch (err) {
+        if (!active || userIdRef.current !== userId) return;
+        setTasksState((prev) => ({
+          ownerId: userId,
+          items: prev.ownerId === userId ? prev.items : [],
+          error: formatSupabaseError(err, 'Could not load your tasks.'),
+          refreshing: false,
+        }));
+      }
+    };
+
+    const loadGoals = async () => {
+      try {
+        const items = await fetchUserGoals(userId);
+        if (!active || userIdRef.current !== userId) return;
+        setGoalsState({ ownerId: userId, items, error: '', refreshing: false });
+      } catch (err) {
+        if (!active || userIdRef.current !== userId) return;
+        setGoalsState((prev) => ({
+          ownerId: userId,
+          items: prev.ownerId === userId ? prev.items : [],
+          error: formatSupabaseError(err, 'Could not load your goals.'),
+          refreshing: false,
+        }));
+      }
+    };
+
+    loadTasks();
+    loadGoals();
+
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  // Derived user-isolated views (prevents cross-user leakage or stale memory on logout)
+  const tasks = useMemo(
+    () => (userId && tasksState.ownerId === userId ? tasksState.items : []),
+    [userId, tasksState]
+  );
+  const tasksLoading = Boolean(
+    userId && (tasksState.ownerId !== userId || tasksState.refreshing)
+  );
+  const tasksError = userId && tasksState.ownerId === userId ? tasksState.error : '';
+
+  const goals = useMemo(
+    () => (userId && goalsState.ownerId === userId ? goalsState.items : []),
+    [userId, goalsState]
+  );
+  const goalsLoading = Boolean(
+    userId && (goalsState.ownerId !== userId || goalsState.refreshing)
+  );
+  const goalsError = userId && goalsState.ownerId === userId ? goalsState.error : '';
+
+  const refreshTasks = useCallback(async () => {
+    if (!userId) return;
+    setTasksState((prev) => ({
+      ...prev,
+      ownerId: userId,
+      error: '',
+      refreshing: true,
+    }));
+    try {
+      const items = await fetchUserTasks(userId);
+      if (userIdRef.current !== userId) return;
+      setTasksState({ ownerId: userId, items, error: '', refreshing: false });
+    } catch (err) {
+      if (userIdRef.current !== userId) return;
+      setTasksState((prev) => ({
+        ...prev,
+        ownerId: userId,
+        error: formatSupabaseError(err, 'Could not refresh tasks.'),
+        refreshing: false,
+      }));
+    }
+  }, [userId]);
+
+  const refreshGoals = useCallback(async () => {
+    if (!userId) return;
+    setGoalsState((prev) => ({
+      ...prev,
+      ownerId: userId,
+      error: '',
+      refreshing: true,
+    }));
+    try {
+      const items = await fetchUserGoals(userId);
+      if (userIdRef.current !== userId) return;
+      setGoalsState({ ownerId: userId, items, error: '', refreshing: false });
+    } catch (err) {
+      if (userIdRef.current !== userId) return;
+      setGoalsState((prev) => ({
+        ...prev,
+        ownerId: userId,
+        error: formatSupabaseError(err, 'Could not refresh goals.'),
+        refreshing: false,
+      }));
+    }
+  }, [userId]);
+
+  // Tasks CRUD (Supabase)
+  const addTask = useCallback(
+    async (text) => {
+      const trimmed = (text || '').trim();
+      if (!trimmed) return { ok: false, error: 'Task title cannot be empty.' };
+
+      try {
+        const created = await createTaskForUser(userId, trimmed);
+        if (userIdRef.current !== userId) return { ok: false };
+        setTasksState((prev) => ({
+          ...prev,
+          ownerId: userId,
+          error: '',
+          items: [...(prev.ownerId === userId ? prev.items : []), created],
+        }));
+        return { ok: true, data: created };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not add task.');
+        setTasksState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setTasks]
+    [userId]
   );
 
-  const addTask = useCallback(
-    (text) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-
-      setTasks((prev) => [
-        ...prev,
-        { id: `task-${Date.now()}`, text: trimmed, done: false },
-      ]);
+  const updateTask = useCallback(
+    async (id, updates) => {
+      try {
+        const updated = await updateTaskForUser(userId, id, updates);
+        if (userIdRef.current !== userId) return { ok: false };
+        setTasksState((prev) => ({
+          ...prev,
+          error: '',
+          items: prev.items.map((t) => (t.id === id ? updated : t)),
+        }));
+        return { ok: true, data: updated };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not update task.');
+        setTasksState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setTasks]
+    [userId]
+  );
+
+  const toggleTask = useCallback(
+    async (id) => {
+      const target = tasks.find((t) => t.id === id);
+      if (!target) return { ok: false, error: 'Task not found.' };
+      return updateTask(id, { done: !target.done });
+    },
+    [tasks, updateTask]
   );
 
   const deleteTask = useCallback(
-    (id) => {
-      setTasks((prev) => prev.filter((task) => task.id !== id));
+    async (id) => {
+      try {
+        await deleteTaskForUser(userId, id);
+        if (userIdRef.current !== userId) return { ok: false };
+        setTasksState((prev) => ({
+          ...prev,
+          error: '',
+          items: prev.items.filter((t) => t.id !== id),
+        }));
+        return { ok: true };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not delete task.');
+        setTasksState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setTasks]
+    [userId]
   );
 
-  // Goals
+  // Goals CRUD (Supabase)
   const addGoal = useCallback(
-    (goalInput) => {
-      const newGoal = {
-        id: `goal-${Date.now()}`,
-        title: goalInput.title.trim(),
-        description: goalInput.description?.trim() || '',
-        category: goalInput.category || 'Personal',
-        priority: goalInput.priority || 'Medium',
-        deadline: goalInput.deadline || '',
-        progress: Number(goalInput.progress ?? 0),
-        completed: Number(goalInput.progress ?? 0) >= 100,
-        createdAt: getTodayISO(),
-      };
-
-      setGoals((prev) => [newGoal, ...prev]);
+    async (goalInput) => {
+      try {
+        const created = await createGoalForUser(userId, goalInput);
+        if (userIdRef.current !== userId) return { ok: false };
+        setGoalsState((prev) => ({
+          ...prev,
+          ownerId: userId,
+          error: '',
+          items: [created, ...(prev.ownerId === userId ? prev.items : [])],
+        }));
+        return { ok: true, data: created };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not create goal.');
+        setGoalsState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setGoals]
+    [userId]
   );
 
   const updateGoal = useCallback(
-    (id, updates) => {
-      setGoals((prev) =>
-        prev.map((goal) => {
-          if (goal.id !== id) return goal;
-
-          const next = { ...goal, ...updates };
-
-          if (typeof updates.progress === 'number') {
-            next.completed = updates.progress >= 100;
-          }
-
-          if (
-            typeof updates.completed === 'boolean' &&
-            updates.progress === undefined
-          ) {
-            next.progress = updates.completed
-              ? 100
-              : Math.min(goal.progress, 75);
-          }
-
-          return next;
-        })
-      );
+    async (id, updates) => {
+      const currentGoal = goals.find((g) => g.id === id) || null;
+      try {
+        const updated = await updateGoalForUser(userId, id, updates, currentGoal);
+        if (userIdRef.current !== userId) return { ok: false };
+        setGoalsState((prev) => ({
+          ...prev,
+          error: '',
+          items: prev.items.map((g) => (g.id === id ? updated : g)),
+        }));
+        return { ok: true, data: updated };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not update goal.');
+        setGoalsState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setGoals]
+    [userId, goals]
   );
 
   const deleteGoal = useCallback(
-    (id) => {
-      setGoals((prev) => prev.filter((goal) => goal.id !== id));
+    async (id) => {
+      try {
+        await deleteGoalForUser(userId, id);
+        if (userIdRef.current !== userId) return { ok: false };
+        setGoalsState((prev) => ({
+          ...prev,
+          error: '',
+          items: prev.items.filter((g) => g.id !== id),
+        }));
+        return { ok: true };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not delete goal.');
+        setGoalsState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
     },
-    [setGoals]
+    [userId]
   );
 
-  // Mood entries
+  // Mood entries (unchanged localStorage module)
   const addMoodEntry = useCallback(
     ({ mood, score, note = '', date = getTodayISO() }) => {
       const entry = {
@@ -162,7 +352,6 @@ export function AppDataProvider({ children }) {
         note: note.trim(),
         createdAt: new Date().toISOString(),
       };
-
       setMoodEntries((prev) => [entry, ...prev]);
     },
     [setMoodEntries]
@@ -175,11 +364,10 @@ export function AppDataProvider({ children }) {
     [setMoodEntries]
   );
 
-  // Journal
+  // Journal (unchanged localStorage module)
   const addJournalEntry = useCallback(
     ({ title, content, mood }) => {
       const now = new Date().toISOString();
-
       setJournalEntries((prev) => [
         {
           id: `journal-${Date.now()}`,
@@ -198,12 +386,9 @@ export function AppDataProvider({ children }) {
   const updateJournalEntry = useCallback(
     (id, updates) => {
       const now = new Date().toISOString();
-
       setJournalEntries((prev) =>
         prev.map((entry) =>
-          entry.id === id
-            ? { ...entry, ...updates, updatedAt: now }
-            : entry
+          entry.id === id ? { ...entry, ...updates, updatedAt: now } : entry
         )
       );
     },
@@ -212,18 +397,15 @@ export function AppDataProvider({ children }) {
 
   const deleteJournalEntry = useCallback(
     (id) => {
-      setJournalEntries((prev) =>
-        prev.filter((entry) => entry.id !== id)
-      );
+      setJournalEntries((prev) => prev.filter((entry) => entry.id !== id));
     },
     [setJournalEntries]
   );
 
-  // Notes
+  // Notes (unchanged localStorage module)
   const addNote = useCallback(
     ({ title, content, category, pinned = false }) => {
       const now = new Date().toISOString();
-
       setNotes((prev) => [
         {
           id: `note-${Date.now()}`,
@@ -243,12 +425,9 @@ export function AppDataProvider({ children }) {
   const updateNote = useCallback(
     (id, updates) => {
       const now = new Date().toISOString();
-
       setNotes((prev) =>
         prev.map((note) =>
-          note.id === id
-            ? { ...note, ...updates, updatedAt: now }
-            : note
+          note.id === id ? { ...note, ...updates, updatedAt: now } : note
         )
       );
     },
@@ -262,14 +441,12 @@ export function AppDataProvider({ children }) {
     [setNotes]
   );
 
-  // Daily reflections
+  // Daily reflections (unchanged localStorage module)
   const saveReflection = useCallback(
     ({ date = getTodayISO(), gratitude, wentWell, couldImprove, feelingToday }) => {
       const now = new Date().toISOString();
-
       setReflections((prev) => {
         const exists = prev.find((reflection) => reflection.date === date);
-
         if (exists) {
           return prev.map((reflection) =>
             reflection.date === date
@@ -284,7 +461,6 @@ export function AppDataProvider({ children }) {
               : reflection
           );
         }
-
         return [
           {
             id: `ref-${Date.now()}`,
@@ -302,16 +478,12 @@ export function AppDataProvider({ children }) {
     [setReflections]
   );
 
-  // Learning
+  // Learning (unchanged localStorage module)
   const toggleBookmark = useCallback(
     (articleId) => {
       setLearningState((prev) => {
-        const bookmarks = Array.isArray(prev?.bookmarks)
-          ? prev.bookmarks
-          : [];
-
+        const bookmarks = Array.isArray(prev?.bookmarks) ? prev.bookmarks : [];
         const exists = bookmarks.includes(articleId);
-
         return {
           ...prev,
           bookmarks: exists
@@ -326,12 +498,8 @@ export function AppDataProvider({ children }) {
   const toggleArticleCompleted = useCallback(
     (articleId) => {
       setLearningState((prev) => {
-        const completed = Array.isArray(prev?.completed)
-          ? prev.completed
-          : [];
-
+        const completed = Array.isArray(prev?.completed) ? prev.completed : [];
         const exists = completed.includes(articleId);
-
         return {
           ...prev,
           completed: exists
@@ -359,9 +527,7 @@ export function AppDataProvider({ children }) {
     (id) => {
       setNotifications((prev) =>
         prev.map((notification) =>
-          notification.id === id
-            ? { ...notification, read: true }
-            : notification
+          notification.id === id ? { ...notification, read: true } : notification
         )
       );
     },
@@ -374,17 +540,13 @@ export function AppDataProvider({ children }) {
     );
   }, [setNotifications]);
 
-  // Clear local data
+  // Clear local data (leaves cloud-backed Tasks & Goals intact)
   const clearLocalData = useCallback(() => {
     clearAllPGAData({ preserveAuth: true });
-
-    setTasks([]);
-    setGoals([]);
     setMoodEntries([]);
     setJournalEntries([]);
     setNotes([]);
     setReflections([]);
-
     setConversations([
       {
         id: `conv-${Date.now()}`,
@@ -403,7 +565,6 @@ export function AppDataProvider({ children }) {
         ],
       },
     ]);
-
     setLearningState({ bookmarks: [], completed: [] });
     setActivityLog({
       focusSessions: 0,
@@ -413,8 +574,6 @@ export function AppDataProvider({ children }) {
     setSettings(DEFAULT_SETTINGS);
     setNotifications([]);
   }, [
-    setTasks,
-    setGoals,
     setMoodEntries,
     setJournalEntries,
     setNotes,
@@ -426,10 +585,8 @@ export function AppDataProvider({ children }) {
     setNotifications,
   ]);
 
-  // Restore sample data
+  // Restore sample data for local modules (does not overwrite cloud Tasks & Goals)
   const restoreSampleData = useCallback(() => {
-    setTasks(INITIAL_TASKS);
-    setGoals(INITIAL_GOALS);
     setMoodEntries(INITIAL_MOODS);
     setJournalEntries(INITIAL_JOURNAL);
     setNotes(INITIAL_NOTES);
@@ -439,8 +596,6 @@ export function AppDataProvider({ children }) {
     setActivityLog(DEFAULT_ACTIVITY);
     setNotifications(INITIAL_NOTIFICATIONS);
   }, [
-    setTasks,
-    setGoals,
     setMoodEntries,
     setJournalEntries,
     setNotes,
@@ -454,10 +609,17 @@ export function AppDataProvider({ children }) {
   const value = useMemo(
     () => ({
       tasks,
+      tasksLoading,
+      tasksError,
+      refreshTasks,
       toggleTask,
       addTask,
+      updateTask,
       deleteTask,
       goals,
+      goalsLoading,
+      goalsError,
+      refreshGoals,
       addGoal,
       updateGoal,
       deleteGoal,
@@ -491,10 +653,17 @@ export function AppDataProvider({ children }) {
     }),
     [
       tasks,
+      tasksLoading,
+      tasksError,
+      refreshTasks,
       toggleTask,
       addTask,
+      updateTask,
       deleteTask,
       goals,
+      goalsLoading,
+      goalsError,
+      refreshGoals,
       addGoal,
       updateGoal,
       deleteGoal,

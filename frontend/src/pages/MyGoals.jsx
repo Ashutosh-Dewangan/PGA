@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import {
   Target,
   Plus,
@@ -9,6 +9,9 @@ import {
   Calendar,
   Flag,
   Search,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppData } from '../hooks/useAppContexts';
 import { GOAL_CATEGORIES } from '../data/seedData';
@@ -24,7 +27,15 @@ const PRIORITY_STYLES = {
 };
 
 function MyGoals() {
-  const { goals, addGoal, updateGoal, deleteGoal } = useAppData();
+  const {
+    goals,
+    goalsLoading,
+    goalsError,
+    refreshGoals,
+    addGoal,
+    updateGoal,
+    deleteGoal,
+  } = useAppData();
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -40,6 +51,10 @@ function MyGoals() {
   const [deadline, setDeadline] = useState('');
   const [progress, setProgress] = useState(0);
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyGoalId, setBusyGoalId] = useState(null);
+  const [progressDrafts, setProgressDrafts] = useState({});
+  const sliderTimersRef = useRef({});
 
   const stats = useMemo(() => {
     const total = goals.length;
@@ -94,7 +109,7 @@ function MyGoals() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
       setFormError('Please enter a goal title.');
@@ -111,16 +126,78 @@ function MyGoals() {
       completed: Number(progress) >= 100,
     };
 
-    if (editingId) {
-      updateGoal(editingId, payload);
-    } else {
-      addGoal(payload);
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = editingId
+        ? await updateGoal(editingId, payload)
+        : await addGoal(payload);
+
+      if (!res?.ok) {
+        setFormError(res?.error || 'Could not save goal. Please try again.');
+        return;
+      }
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
+  };
+
+  const handleToggleCompleted = async (goal) => {
+    if (busyGoalId === goal.id) return;
+    setBusyGoalId(goal.id);
+    try {
+      await updateGoal(goal.id, { completed: !goal.completed });
+    } finally {
+      setBusyGoalId(null);
+    }
+  };
+
+  const handleDeleteGoal = async (goalId) => {
+    if (busyGoalId === goalId) return;
+    setBusyGoalId(goalId);
+    try {
+      await deleteGoal(goalId);
+    } finally {
+      setBusyGoalId(null);
+    }
+  };
+
+  const handleProgressChange = (goalId, nextProgress) => {
+    setProgressDrafts((prev) => ({ ...prev, [goalId]: nextProgress }));
+
+    if (sliderTimersRef.current[goalId]) {
+      clearTimeout(sliderTimersRef.current[goalId]);
+    }
+
+    sliderTimersRef.current[goalId] = setTimeout(async () => {
+      delete sliderTimersRef.current[goalId];
+      await updateGoal(goalId, { progress: nextProgress });
+      setProgressDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[goalId];
+        return copy;
+      });
+    }, 300);
   };
 
   return (
     <div className="space-y-5">
+      {goalsError && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {goalsError}
+          </span>
+          <Button size="sm" variant="secondary" onClick={refreshGoals}>
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       {/* Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <Card padding="p-4" className="bg-gradient-to-br from-white/90 to-[#F4E7F8]/90 dark:from-[#30273D] dark:to-[#3A2D49]">
@@ -220,7 +297,17 @@ function MyGoals() {
       </Card>
 
       {/* Goals Grid */}
-      {filteredGoals.length === 0 ? (
+      {goalsLoading && goals.length === 0 ? (
+        <Card className="text-center py-12">
+          <Loader2
+            size={24}
+            className="animate-spin mx-auto mb-3 text-[#76569A] dark:text-[#E3AADD]"
+          />
+          <p className="text-xs font-semibold text-[#8E7E98] dark:text-[#C3B3CD] m-0">
+            Loading your goals...
+          </p>
+        </Card>
+      ) : filteredGoals.length === 0 ? (
         <Card className="text-center py-12">
           <div className="w-12 h-12 rounded-2xl bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <Target size={22} />
@@ -235,118 +322,126 @@ function MyGoals() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredGoals.map((goal) => (
-            <Card key={goal.id} className="flex flex-col justify-between gap-3.5">
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#5E4B70] dark:text-[#E3AADD]">
-                      {goal.category}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        PRIORITY_STYLES[goal.priority] || PRIORITY_STYLES.Medium
+          {filteredGoals.map((goal) => {
+            const displayedProgress = progressDrafts[goal.id] ?? goal.progress;
+            const isBusy = busyGoalId === goal.id;
+
+            return (
+              <Card key={goal.id} className="flex flex-col justify-between gap-3.5">
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#5E4B70] dark:text-[#E3AADD]">
+                        {goal.category}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          PRIORITY_STYLES[goal.priority] || PRIORITY_STYLES.Medium
+                        }`}
+                      >
+                        <Flag size={10} /> {goal.priority}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleCompleted(goal)}
+                      aria-label={
+                        goal.completed
+                          ? `Mark "${goal.title}" active`
+                          : `Mark "${goal.title}" completed`
+                      }
+                      className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl transition disabled:opacity-50 ${
+                        goal.completed
+                          ? 'bg-[#C3C7F4]/50 text-[#3B4275] dark:text-[#E6E8FF]'
+                          : 'bg-[#F4E7F8]/80 dark:bg-[#201B2B] text-[#69577E] dark:text-[#C3B3CD] hover:bg-[#E3AADD]/30'
                       }`}
                     >
-                      <Flag size={10} /> {goal.priority}
-                    </span>
+                      {goal.completed ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                      {goal.completed ? 'Completed' : 'Mark Done'}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => updateGoal(goal.id, { completed: !goal.completed })}
-                    aria-label={
-                      goal.completed
-                        ? `Mark "${goal.title}" active`
-                        : `Mark "${goal.title}" completed`
-                    }
-                    className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl transition ${
-                      goal.completed
-                        ? 'bg-[#C3C7F4]/50 text-[#3B4275] dark:text-[#E6E8FF]'
-                        : 'bg-[#F4E7F8]/80 dark:bg-[#201B2B] text-[#69577E] dark:text-[#C3B3CD] hover:bg-[#E3AADD]/30'
+                  <h3
+                    className={`text-base font-extrabold mb-1 ${
+                      goal.completed ? 'line-through opacity-70' : ''
                     }`}
                   >
-                    {goal.completed ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-                    {goal.completed ? 'Completed' : 'Mark Done'}
-                  </button>
+                    {goal.title}
+                  </h3>
+
+                  {goal.description && (
+                    <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] m-0 leading-relaxed">
+                      {goal.description}
+                    </p>
+                  )}
                 </div>
 
-                <h3
-                  className={`text-base font-extrabold mb-1 ${
-                    goal.completed ? 'line-through opacity-70' : ''
-                  }`}
-                >
-                  {goal.title}
-                </h3>
-
-                {goal.description && (
-                  <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] m-0 leading-relaxed">
-                    {goal.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2.5 pt-2 border-t border-[#C8A8E9]/20">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                    <span>Progress</span>
-                    <span>{goal.progress}%</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[#F4E7F8] dark:bg-[#201B2B] overflow-hidden mb-1.5">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#C8A8E9] to-[#E3AADD] transition-all duration-300"
-                      style={{ width: `${goal.progress}%` }}
+                <div className="space-y-2.5 pt-2 border-t border-[#C8A8E9]/20">
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                      <span>Progress</span>
+                      <span>{displayedProgress}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[#F4E7F8] dark:bg-[#201B2B] overflow-hidden mb-1.5">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#C8A8E9] to-[#E3AADD] transition-all duration-300"
+                        style={{ width: `${displayedProgress}%` }}
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value={displayedProgress}
+                      onChange={(e) =>
+                        handleProgressChange(goal.id, Number(e.target.value))
+                      }
+                      aria-label={`Update progress for ${goal.title}`}
+                      className="w-full accent-[#C8A8E9] cursor-pointer h-1.5"
                     />
                   </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="5"
-                    value={goal.progress}
-                    onChange={(e) =>
-                      updateGoal(goal.id, { progress: Number(e.target.value) })
-                    }
-                    aria-label={`Update progress for ${goal.title}`}
-                    className="w-full accent-[#C8A8E9] cursor-pointer h-1.5"
-                  />
-                </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[#8E7E98] dark:text-[#C3B3CD]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar size={12} />
-                    {goal.deadline ? `Due ${formatDate(goal.deadline)}` : 'No deadline set'}
-                  </span>
+                  <div className="flex items-center justify-between text-[11px] text-[#8E7E98] dark:text-[#C3B3CD]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar size={12} />
+                      {goal.deadline ? `Due ${formatDate(goal.deadline)}` : 'No deadline set'}
+                    </span>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(goal)}
-                      aria-label={`Edit goal ${goal.title}`}
-                      className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]"
-                    >
-                      <Edit3 size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteGoal(goal.id)}
-                      aria-label={`Delete goal ${goal.title}`}
-                      className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA]"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openEdit(goal)}
+                        aria-label={`Edit goal ${goal.title}`}
+                        className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B] disabled:opacity-50"
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDeleteGoal(goal.id)}
+                        aria-label={`Delete goal ${goal.title}`}
+                        className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA] disabled:opacity-50"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
       {/* Create / Edit Goal Modal */}
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => !saving && setModalOpen(false)}
         title={editingId ? 'Edit Goal' : 'Create New Goal'}
       >
         <form onSubmit={handleSave} className="space-y-3.5">
@@ -451,10 +546,12 @@ function MyGoals() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={saving} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">{editingId ? 'Save Changes' : 'Create Goal'}</Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Goal'}
+            </Button>
           </div>
         </form>
       </Modal>
