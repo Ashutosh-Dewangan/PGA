@@ -1,122 +1,135 @@
 import { useState } from 'react';
-import { Info, History, X } from 'lucide-react';
+import { Info, History, X, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { useAppData } from '../hooks/useAppContexts';
 import { sendCompanionMessage } from '../services/aiService';
 import ModeSelector from '../components/companion/ModeSelector';
 import ChatHistory from '../components/companion/ChatHistory';
 import ChatWindow from '../components/companion/ChatWindow';
+import Button from '../components/common/Button';
 
 function Companion() {
-  const { conversations, setConversations } = useAppData();
-  const [activeId, setActiveId] = useState(
-    () => conversations[0]?.id || 'conv-default'
-  );
+  const {
+    conversations,
+    conversationsLoading,
+    conversationsError,
+    refreshConversations,
+    createConversation,
+    updateConversation,
+    deleteConversation,
+    appendChatMessage,
+  } = useAppData();
+
+  const [selectedId, setSelectedId] = useState(null);
+  const [draftMode, setDraftMode] = useState('guidance');
   const [isTyping, setIsTyping] = useState(false);
+  const [localError, setLocalError] = useState('');
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
 
   const activeConversation =
-    conversations.find((c) => c.id === activeId) || conversations[0];
+    conversations.find((c) => c.id === selectedId) || conversations[0] || null;
+  const activeMode = activeConversation?.mode || draftMode;
 
-  const handleNewConversation = () => {
-    const mode = activeConversation?.mode || 'guidance';
-    const newConv = {
-      id: `conv-${Date.now()}`,
+  const handleNewConversation = async () => {
+    setLocalError('');
+    const res = await createConversation({
       title: 'New Conversation',
-      mode,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      messages: [
-        {
-          id: `msg-${Date.now()}`,
-          sender: 'ai',
-          text: "Ready when you are. Tell me what's on your mind, or tap a suggested prompt below.",
-          timestamp: new Date().toISOString(),
-          isMock: true,
-        },
-      ],
-    };
-    setConversations((prev) => [newConv, ...prev]);
-    setActiveId(newConv.id);
+      mode: activeMode,
+      initialAiText:
+        "Ready when you are. Tell me what's on your mind, or tap a suggested prompt below.",
+    });
+    if (!res?.ok) {
+      setLocalError(res?.error || 'Could not start a new conversation.');
+      return;
+    }
+    setSelectedId(res.data.id);
     setMobileHistoryOpen(false);
   };
 
-  const handleDeleteConversation = (id) => {
-    setConversations((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      if (id === activeId && next.length > 0) {
-        setActiveId(next[0].id);
-      }
-      return next;
-    });
+  const handleDeleteConversation = async (id) => {
+    setLocalError('');
+    const res = await deleteConversation(id);
+    if (!res?.ok) {
+      setLocalError(res?.error || 'Could not delete conversation.');
+      return;
+    }
+    if (selectedId === id) {
+      setSelectedId(null);
+    }
   };
 
-  const handleModeChange = (modeId) => {
-    if (!activeConversation) return;
-    setConversations((prev) =>
-      prev.map((c) => (c.id === activeConversation.id ? { ...c, mode: modeId } : c))
-    );
+  const handleModeChange = async (modeId) => {
+    setLocalError('');
+    if (!activeConversation) {
+      setDraftMode(modeId);
+      return;
+    }
+    const res = await updateConversation(activeConversation.id, { mode: modeId });
+    if (!res?.ok) {
+      setLocalError(res?.error || 'Could not switch mode.');
+    }
   };
 
   const handleSendMessage = async (text) => {
-    if (!activeConversation || isTyping) return;
-    const convId = activeConversation.id;
-    const currentMode = activeConversation.mode || 'guidance';
+    if (isTyping) return;
+    setLocalError('');
 
-    const userMessage = {
-      id: `msg-${Date.now()}`,
+    let targetConv = activeConversation;
+    const currentMode = targetConv?.mode || draftMode;
+
+    if (!targetConv) {
+      const createdRes = await createConversation({
+        title: text.slice(0, 36),
+        mode: currentMode,
+      });
+      if (!createdRes?.ok) {
+        setLocalError(createdRes?.error || 'Could not start conversation.');
+        return;
+      }
+      targetConv = createdRes.data;
+      setSelectedId(targetConv.id);
+    } else if (
+      targetConv.title === 'New Conversation' ||
+      targetConv.title === 'Morning Check-in & Clarity'
+    ) {
+      await updateConversation(targetConv.id, { title: text.slice(0, 36) });
+    }
+
+    const userMsgRes = await appendChatMessage(targetConv.id, {
       sender: 'user',
       text,
-      timestamp: new Date().toISOString(),
-    };
+      isMock: false,
+    });
+    if (!userMsgRes?.ok) {
+      setLocalError(userMsgRes?.error || 'Could not send message.');
+      return;
+    }
 
-    const isDefaultTitle =
-      activeConversation.title === 'New Conversation' ||
-      activeConversation.title === 'Morning Check-in & Clarity';
-
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === convId
-          ? {
-              ...c,
-              title: isDefaultTitle ? text.slice(0, 36) : c.title,
-              updatedAt: new Date().toISOString(),
-              messages: [...c.messages, userMessage],
-            }
-          : c
-      )
-    );
+    const updatedHistory = [...(targetConv.messages || []), userMsgRes.data];
 
     setIsTyping(true);
     try {
       const response = await sendCompanionMessage({
         message: text,
         mode: currentMode,
-        history: [...activeConversation.messages, userMessage],
+        history: updatedHistory,
       });
 
-      const aiMessage = {
-        id: `msg-${Date.now() + 1}`,
+      const aiMsgRes = await appendChatMessage(targetConv.id, {
         sender: 'ai',
         text: response.text,
-        timestamp: new Date().toISOString(),
-        isMock: response.isMock,
-      };
-
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === convId
-            ? {
-                ...c,
-                updatedAt: new Date().toISOString(),
-                messages: [...c.messages, aiMessage],
-              }
-            : c
-        )
-      );
+        isMock: Boolean(response.isMock),
+      });
+      if (!aiMsgRes?.ok) {
+        setLocalError(aiMsgRes?.error || 'Could not save companion reply.');
+      }
+    } catch {
+      setLocalError('Unable to generate companion reply right now.');
     } finally {
       setIsTyping(false);
     }
   };
+
+  const displayError = localError || conversationsError;
 
   return (
     <div className="space-y-4">
@@ -125,7 +138,7 @@ function Companion() {
         <div className="flex items-center gap-2 text-[#5E4B70] dark:text-[#E6D6F3]">
           <Info size={15} className="text-[#76569A] dark:text-[#E3AADD] shrink-0" />
           <span>
-            <strong>Prototype Mock Companion:</strong> Responses are currently generated from local contextual templates (`aiService.js`), ready for future backend LLM integration.
+            <strong>Prototype Mock Companion:</strong> Responses are currently generated from local contextual templates (<code>aiService.js</code>) and saved to your Supabase account.
           </span>
         </div>
 
@@ -138,6 +151,28 @@ function Companion() {
         </button>
       </div>
 
+      {displayError && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {displayError}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setLocalError('');
+              refreshConversations();
+            }}
+          >
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-4 min-h-[600px] lg:h-[calc(100vh-225px)]">
         {/* Desktop History */}
@@ -145,7 +180,7 @@ function Companion() {
           <ChatHistory
             conversations={conversations}
             activeId={activeConversation?.id}
-            onSelect={(id) => setActiveId(id)}
+            onSelect={(id) => setSelectedId(id)}
             onNewChat={handleNewConversation}
             onDelete={handleDeleteConversation}
           />
@@ -174,7 +209,7 @@ function Companion() {
                   conversations={conversations}
                   activeId={activeConversation?.id}
                   onSelect={(id) => {
-                    setActiveId(id);
+                    setSelectedId(id);
                     setMobileHistoryOpen(false);
                   }}
                   onNewChat={handleNewConversation}
@@ -189,16 +224,23 @@ function Companion() {
         <section className="rounded-2xl bg-white/80 dark:bg-[#30273D]/90 border border-white/80 dark:border-[#C8A8E9]/20 p-4 sm:p-5 shadow-[0_5px_18px_rgba(91,65,112,0.09)] flex flex-col min-h-[540px] lg:min-h-0 backdrop-blur-md">
           <div className="pb-3 mb-3 border-b border-[#C8A8E9]/20">
             <ModeSelector
-              activeModeId={activeConversation?.mode || 'guidance'}
+              activeModeId={activeMode}
               onSelectMode={handleModeChange}
             />
           </div>
 
-          <ChatWindow
-            conversation={activeConversation}
-            isTyping={isTyping}
-            onSendMessage={handleSendMessage}
-          />
+          {conversationsLoading && conversations.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-[#8E7E98]">
+              <Loader2 size={22} className="animate-spin text-[#76569A] dark:text-[#E3AADD]" />
+              <span>Loading your conversations...</span>
+            </div>
+          ) : (
+            <ChatWindow
+              conversation={activeConversation || { mode: activeMode, messages: [] }}
+              isTyping={isTyping}
+              onSendMessage={handleSendMessage}
+            />
+          )}
         </section>
       </div>
     </div>

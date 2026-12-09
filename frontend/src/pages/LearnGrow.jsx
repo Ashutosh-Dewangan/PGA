@@ -7,6 +7,9 @@ import {
   Clock,
   ArrowLeft,
   Tag,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppData } from '../hooks/useAppContexts';
 import { LEARNING_ARTICLES, LEARNING_CATEGORIES } from '../data/seedData';
@@ -14,12 +17,40 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 
 function LearnGrow() {
-  const { learningState, toggleBookmark, toggleArticleCompleted } = useAppData();
+  const {
+    learningState,
+    learningLoading,
+    learningError,
+    refreshLearning,
+    toggleBookmark,
+    toggleArticleCompleted,
+  } = useAppData();
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [filterMode, setFilterMode] = useState('all'); // all | bookmarked | completed
   const [activeArticleId, setActiveArticleId] = useState(null);
+  const [busyArticleId, setBusyArticleId] = useState(null);
+
+  const handleToggleBookmark = async (articleId) => {
+    if (busyArticleId === articleId) return;
+    setBusyArticleId(articleId);
+    try {
+      await toggleBookmark(articleId);
+    } finally {
+      setBusyArticleId(null);
+    }
+  };
+
+  const handleToggleCompleted = async (articleId) => {
+    if (busyArticleId === articleId) return;
+    setBusyArticleId(articleId);
+    try {
+      await toggleArticleCompleted(articleId);
+    } finally {
+      setBusyArticleId(null);
+    }
+  };
 
   const activeArticle = useMemo(
     () => LEARNING_ARTICLES.find((a) => a.id === activeArticleId) || null,
@@ -61,7 +92,8 @@ function LearnGrow() {
             <Button
               variant={isBookmarked ? 'coral' : 'secondary'}
               size="sm"
-              onClick={() => toggleBookmark(activeArticle.id)}
+              disabled={busyArticleId === activeArticle.id}
+              onClick={() => handleToggleBookmark(activeArticle.id)}
             >
               <Bookmark size={14} />
               {isBookmarked ? 'Bookmarked' : 'Bookmark'}
@@ -69,7 +101,8 @@ function LearnGrow() {
             <Button
               variant={isCompleted ? 'primary' : 'secondary'}
               size="sm"
-              onClick={() => toggleArticleCompleted(activeArticle.id)}
+              disabled={busyArticleId === activeArticle.id}
+              onClick={() => handleToggleCompleted(activeArticle.id)}
             >
               <CheckCircle2 size={14} />
               {isCompleted ? 'Completed' : 'Mark as Read'}
@@ -134,6 +167,21 @@ function LearnGrow() {
 
   return (
     <div className="space-y-4">
+      {learningError && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {learningError}
+          </span>
+          <Button size="sm" variant="secondary" onClick={refreshLearning}>
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       {/* Header stats + filters */}
       <Card padding="p-4" className="space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -153,6 +201,9 @@ function LearnGrow() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {learningLoading && (
+              <Loader2 size={15} className="animate-spin text-[#76569A] dark:text-[#E3AADD]" />
+            )}
             {[
               { id: 'all', label: `All (${LEARNING_ARTICLES.length})` },
               {
@@ -239,9 +290,10 @@ function LearnGrow() {
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => toggleBookmark(article.id)}
+                        disabled={busyArticleId === article.id}
+                        onClick={() => handleToggleBookmark(article.id)}
                         aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark article'}
-                        className={`p-1.5 rounded-lg transition ${
+                        className={`p-1.5 rounded-lg transition disabled:opacity-50 ${
                           isBookmarked
                             ? 'bg-[#F6BCBA]/50 text-[#6B3740] dark:text-[#FFD6D5]'
                             : 'text-[#8E7E98] hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]'
@@ -252,9 +304,10 @@ function LearnGrow() {
 
                       <button
                         type="button"
-                        onClick={() => toggleArticleCompleted(article.id)}
+                        disabled={busyArticleId === article.id}
+                        onClick={() => handleToggleCompleted(article.id)}
                         aria-label={isCompleted ? 'Mark unread' : 'Mark completed'}
-                        className={`p-1.5 rounded-lg transition ${
+                        className={`p-1.5 rounded-lg transition disabled:opacity-50 ${
                           isCompleted
                             ? 'bg-[#C3C7F4]/60 text-[#3B4275] dark:text-[#E6E8FF]'
                             : 'text-[#8E7E98] hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]'

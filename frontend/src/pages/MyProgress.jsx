@@ -21,6 +21,9 @@ import {
   Trash2,
   Info,
   Plus,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppData } from '../hooks/useAppContexts';
 import { MOOD_OPTIONS, GOAL_CATEGORIES } from '../data/seedData';
@@ -33,6 +36,9 @@ const CHART_COLORS = ['#C3C7F4', '#C8A8E9', '#E3AADD', '#F2DDDC', '#F6BCBA', '#A
 function MyProgress() {
   const {
     moodEntries,
+    moodsLoading,
+    moodsError,
+    refreshMoods,
     addMoodEntry,
     deleteMoodEntry,
     goals,
@@ -46,18 +52,46 @@ function MyProgress() {
   const [date, setDate] = useState(getTodayISO());
   const [timeframe, setTimeframe] = useState('weekly');
   const [checkinSaved, setCheckinSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
-  const handleCheckin = (e) => {
+  const handleCheckin = async (e) => {
     e.preventDefault();
-    addMoodEntry({
-      mood: selectedMood.label,
-      score: selectedMood.score,
-      note,
-      date,
-    });
-    setNote('');
-    setCheckinSaved(true);
-    setTimeout(() => setCheckinSaved(false), 2400);
+    if (submitting) return;
+    setLocalError('');
+    setSubmitting(true);
+    try {
+      const res = await addMoodEntry({
+        mood: selectedMood.label,
+        score: selectedMood.score,
+        note,
+        date,
+      });
+      if (!res?.ok) {
+        setLocalError(res?.error || 'Could not log mood check-in.');
+        return;
+      }
+      setNote('');
+      setCheckinSaved(true);
+      setTimeout(() => setCheckinSaved(false), 2400);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteMood = async (id) => {
+    if (busyId === id) return;
+    setLocalError('');
+    setBusyId(id);
+    try {
+      const res = await deleteMoodEntry(id);
+      if (res && !res.ok && res.error) {
+        setLocalError(res.error);
+      }
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const filteredMoods = useMemo(() => {
@@ -145,6 +179,28 @@ function MyProgress() {
         </span>
       </div>
 
+      {(localError || moodsError) && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {localError || moodsError}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setLocalError('');
+              refreshMoods();
+            }}
+          >
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       {/* Daily Mood Check-in + Activity Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
         <Card gradient>
@@ -198,8 +254,16 @@ function MyProgress() {
               />
             </div>
 
-            <Button type="submit">
-              <Plus size={15} /> Log Mood Check-in
+            <Button type="submit" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  <Plus size={15} /> Log Mood Check-in
+                </>
+              )}
             </Button>
           </form>
         </Card>
@@ -364,7 +428,12 @@ function MyProgress() {
 
         <Card>
           <h4 className="text-sm font-extrabold mb-3">Mood History ({moodEntries.length})</h4>
-          {moodEntries.length === 0 ? (
+          {moodsLoading && moodEntries.length === 0 ? (
+            <div className="h-56 flex flex-col items-center justify-center gap-2 text-xs text-[#8E7E98]">
+              <Loader2 size={20} className="animate-spin text-[#76569A] dark:text-[#E3AADD]" />
+              <span>Loading mood check-ins...</span>
+            </div>
+          ) : moodEntries.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-[#8E7E98] text-center">
               No mood check-in history yet.
             </div>
@@ -394,9 +463,10 @@ function MyProgress() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => deleteMoodEntry(entry.id)}
+                      disabled={busyId === entry.id}
+                      onClick={() => handleDeleteMood(entry.id)}
                       aria-label={`Delete mood entry from ${entry.date}`}
-                      className="p-1 rounded-lg text-[#8E7E98] hover:text-[#9B3B3B] hover:bg-[#F2DDDC]/70 transition shrink-0"
+                      className="p-1 rounded-lg text-[#8E7E98] hover:text-[#9B3B3B] hover:bg-[#F2DDDC]/70 transition shrink-0 disabled:opacity-50"
                     >
                       <Trash2 size={13} />
                     </button>

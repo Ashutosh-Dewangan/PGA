@@ -6,6 +6,9 @@ import {
   Trash2,
   BookOpen,
   Calendar,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppData } from '../../hooks/useAppContexts';
 import { MOOD_OPTIONS } from '../../data/seedData';
@@ -17,6 +20,9 @@ import Modal from '../common/Modal';
 export function Journal() {
   const {
     journalEntries,
+    journalLoading,
+    journalError,
+    refreshJournal,
     addJournalEntry,
     updateJournalEntry,
     deleteJournalEntry,
@@ -31,6 +37,8 @@ export function Journal() {
   const [content, setContent] = useState('');
   const [mood, setMood] = useState('Calm');
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -62,7 +70,7 @@ export function Journal() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
       setFormError('Please add a title for your journal entry.');
@@ -73,20 +81,54 @@ export function Journal() {
       return;
     }
 
-    if (editingId) {
-      updateJournalEntry(editingId, {
-        title: title.trim(),
-        content: content.trim(),
-        mood,
-      });
-    } else {
-      addJournalEntry({ title, content, mood });
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = editingId
+        ? await updateJournalEntry(editingId, {
+            title: title.trim(),
+            content: content.trim(),
+            mood,
+          })
+        : await addJournalEntry({ title, content, mood });
+
+      if (!res?.ok) {
+        setFormError(res?.error || 'Could not save journal entry.');
+        return;
+      }
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
+  };
+
+  const handleDelete = async (id) => {
+    if (busyId === id) return;
+    setBusyId(id);
+    try {
+      await deleteJournalEntry(id);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
     <div className="space-y-4">
+      {journalError && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {journalError}
+          </span>
+          <Button size="sm" variant="secondary" onClick={refreshJournal}>
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       <Card padding="p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex-1 flex flex-col sm:flex-row gap-2.5">
@@ -126,7 +168,17 @@ export function Journal() {
         </div>
       </Card>
 
-      {filteredEntries.length === 0 ? (
+      {journalLoading && journalEntries.length === 0 ? (
+        <Card className="text-center py-12">
+          <Loader2
+            size={24}
+            className="animate-spin mx-auto mb-3 text-[#76569A] dark:text-[#E3AADD]"
+          />
+          <p className="text-xs font-semibold text-[#8E7E98] dark:text-[#C3B3CD] m-0">
+            Loading your private journal...
+          </p>
+        </Card>
+      ) : filteredEntries.length === 0 ? (
         <Card className="text-center py-12">
           <div className="w-12 h-12 rounded-2xl bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <BookOpen size={22} />
@@ -137,7 +189,7 @@ export function Journal() {
               : 'No entries match your filter'}
           </h3>
           <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] max-w-md mx-auto mb-4">
-            Capture thoughts, daily observations, or emotional check-ins privately on your device.
+            Capture thoughts, daily observations, or emotional check-ins privately in your account.
           </p>
           <Button onClick={openCreate}>Write First Entry</Button>
         </Card>
@@ -145,6 +197,7 @@ export function Journal() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredEntries.map((entry) => {
             const moodMeta = MOOD_OPTIONS.find((m) => m.label === entry.mood);
+            const isBusy = busyId === entry.id;
             return (
               <Card key={entry.id} className="flex flex-col justify-between gap-3">
                 <div>
@@ -169,17 +222,19 @@ export function Journal() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => openEdit(entry)}
                       aria-label={`Edit ${entry.title}`}
-                      className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B] text-[#69577E] dark:text-[#C3B3CD] transition"
+                      className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B] text-[#69577E] dark:text-[#C3B3CD] transition disabled:opacity-50"
                     >
                       <Edit3 size={14} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteJournalEntry(entry.id)}
+                      disabled={isBusy}
+                      onClick={() => handleDelete(entry.id)}
                       aria-label={`Delete ${entry.title}`}
-                      className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA] transition"
+                      className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA] transition disabled:opacity-50"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -193,7 +248,7 @@ export function Journal() {
 
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => !saving && setModalOpen(false)}
         title={editingId ? 'Edit Journal Entry' : 'New Private Journal Entry'}
       >
         <form onSubmit={handleSave} className="space-y-4">
@@ -252,10 +307,12 @@ export function Journal() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={saving} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">{editingId ? 'Save Changes' : 'Save Entry'}</Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Entry'}
+            </Button>
           </div>
         </form>
       </Modal>

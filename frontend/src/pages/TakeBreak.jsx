@@ -139,21 +139,23 @@ function TakeBreak() {
     });
   };
 
-  const handleSaveGratitude = (e) => {
+  const handleSaveGratitude = async (e) => {
     e.preventDefault();
     if (!quickGratitude.trim()) return;
     const today = getTodayISO();
     const existing = reflections.find((r) => r.date === today) || {};
-    saveReflection({
+    const res = await saveReflection({
       date: today,
       gratitude: quickGratitude.trim(),
       wentWell: existing.wentWell || '',
       couldImprove: existing.couldImprove || '',
       feelingToday: existing.feelingToday || '',
     });
-    setQuickGratitude('');
-    setGratitudeSaved(true);
-    setTimeout(() => setGratitudeSaved(false), 2500);
+    if (res?.ok) {
+      setQuickGratitude('');
+      setGratitudeSaved(true);
+      setTimeout(() => setGratitudeSaved(false), 2500);
+    }
   };
 
   const currentPhase = BREATH_PHASES[phaseIdx];

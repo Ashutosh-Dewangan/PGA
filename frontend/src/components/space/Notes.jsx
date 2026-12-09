@@ -6,6 +6,9 @@ import {
   Edit3,
   Trash2,
   StickyNote,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useAppData } from '../../hooks/useAppContexts';
 import { formatDateTime } from '../../utils/dateUtils';
@@ -16,7 +19,16 @@ import Modal from '../common/Modal';
 const NOTE_CATEGORIES = ['Personal', 'Productivity', 'Learning', 'Ideas', 'Reminders'];
 
 export function Notes() {
-  const { notes, addNote, updateNote, deleteNote } = useAppData();
+  const {
+    notes,
+    notesLoading,
+    notesError,
+    refreshNotes,
+    addNote,
+    updateNote,
+    deleteNote,
+  } = useAppData();
+
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
@@ -27,6 +39,8 @@ export function Notes() {
   const [category, setCategory] = useState('Personal');
   const [pinned, setPinned] = useState(false);
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
 
   const filteredNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,7 +77,7 @@ export function Notes() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
       setFormError('Please enter a note title.');
@@ -74,21 +88,65 @@ export function Notes() {
       return;
     }
 
-    if (editingId) {
-      updateNote(editingId, {
-        title: title.trim(),
-        content: content.trim(),
-        category,
-        pinned,
-      });
-    } else {
-      addNote({ title, content, category, pinned });
+    setFormError('');
+    setSaving(true);
+    try {
+      const res = editingId
+        ? await updateNote(editingId, {
+            title: title.trim(),
+            content: content.trim(),
+            category,
+            pinned,
+          })
+        : await addNote({ title, content, category, pinned });
+
+      if (!res?.ok) {
+        setFormError(res?.error || 'Could not save note.');
+        return;
+      }
+      setModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
+  };
+
+  const handleTogglePin = async (note) => {
+    if (busyId === note.id) return;
+    setBusyId(note.id);
+    try {
+      await updateNote(note.id, { pinned: !note.pinned });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (busyId === id) return;
+    setBusyId(id);
+    try {
+      await deleteNote(id);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
     <div className="space-y-4">
+      {notesError && (
+        <div
+          role="alert"
+          className="rounded-2xl px-4 py-3 bg-[#F6BCBA]/35 border border-[#F6BCBA] flex items-center justify-between gap-3 text-xs font-semibold text-[#7A2828] dark:text-[#FFD6D5]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            {notesError}
+          </span>
+          <Button size="sm" variant="secondary" onClick={refreshNotes}>
+            <RefreshCw size={13} /> Retry
+          </Button>
+        </div>
+      )}
+
       <Card padding="p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex-1 flex flex-col sm:flex-row gap-2.5">
@@ -128,7 +186,17 @@ export function Notes() {
         </div>
       </Card>
 
-      {filteredNotes.length === 0 ? (
+      {notesLoading && notes.length === 0 ? (
+        <Card className="text-center py-12">
+          <Loader2
+            size={24}
+            className="animate-spin mx-auto mb-3 text-[#76569A] dark:text-[#E3AADD]"
+          />
+          <p className="text-xs font-semibold text-[#8E7E98] dark:text-[#C3B3CD] m-0">
+            Loading your notes...
+          </p>
+        </Card>
+      ) : filteredNotes.length === 0 ? (
         <Card className="text-center py-12">
           <div className="w-12 h-12 rounded-2xl bg-[#F2DDDC] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <StickyNote size={22} />
@@ -141,73 +209,79 @@ export function Notes() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredNotes.map((note) => (
-            <Card
-              key={note.id}
-              className={`flex flex-col justify-between gap-3 ${
-                note.pinned
-                  ? 'ring-2 ring-[#C8A8E9]/60 bg-gradient-to-br from-white/95 to-[#F4E7F8]/80 dark:from-[#342945] dark:to-[#2B2338]'
-                  : ''
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#C3C7F4]/45 dark:bg-[#3E355A] text-[#483957] dark:text-[#E6D6F3]">
-                    {note.category}
-                  </span>
+          {filteredNotes.map((note) => {
+            const isBusy = busyId === note.id;
+            return (
+              <Card
+                key={note.id}
+                className={`flex flex-col justify-between gap-3 ${
+                  note.pinned
+                    ? 'ring-2 ring-[#C8A8E9]/60 bg-gradient-to-br from-white/95 to-[#F4E7F8]/80 dark:from-[#342945] dark:to-[#2B2338]'
+                    : ''
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#C3C7F4]/45 dark:bg-[#3E355A] text-[#483957] dark:text-[#E6D6F3]">
+                      {note.category}
+                    </span>
 
-                  <button
-                    type="button"
-                    onClick={() => updateNote(note.id, { pinned: !note.pinned })}
-                    aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
-                    title={note.pinned ? 'Unpin note' : 'Pin important note'}
-                    className={`p-1.5 rounded-lg transition ${
-                      note.pinned
-                        ? 'bg-[#E3AADD]/40 text-[#6B4894] dark:text-[#F4E7F8]'
-                        : 'text-[#8E7E98] hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]'
-                    }`}
-                  >
-                    <Pin size={14} />
-                  </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleTogglePin(note)}
+                      aria-label={note.pinned ? 'Unpin note' : 'Pin note'}
+                      title={note.pinned ? 'Unpin note' : 'Pin important note'}
+                      className={`p-1.5 rounded-lg transition disabled:opacity-50 ${
+                        note.pinned
+                          ? 'bg-[#E3AADD]/40 text-[#6B4894] dark:text-[#F4E7F8]'
+                          : 'text-[#8E7E98] hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]'
+                      }`}
+                    >
+                      <Pin size={14} />
+                    </button>
+                  </div>
+
+                  <h3 className="text-sm font-extrabold mb-1.5 text-[#483957] dark:text-[#F4E7F8]">
+                    {note.title}
+                  </h3>
+                  <p className="text-xs text-[#5E4B70] dark:text-[#D9CBE6] leading-relaxed whitespace-pre-line m-0">
+                    {note.content}
+                  </p>
                 </div>
 
-                <h3 className="text-sm font-extrabold mb-1.5 text-[#483957] dark:text-[#F4E7F8]">
-                  {note.title}
-                </h3>
-                <p className="text-xs text-[#5E4B70] dark:text-[#D9CBE6] leading-relaxed whitespace-pre-line m-0">
-                  {note.content}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-[#C8A8E9]/20 text-[10px] text-[#8E7E98] dark:text-[#C3B3CD]">
-                <span>{formatDateTime(note.updatedAt || note.createdAt)}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(note)}
-                    aria-label={`Edit ${note.title}`}
-                    className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B]"
-                  >
-                    <Edit3 size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteNote(note.id)}
-                    aria-label={`Delete ${note.title}`}
-                    className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA]"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                <div className="flex items-center justify-between pt-3 border-t border-[#C8A8E9]/20 text-[10px] text-[#8E7E98] dark:text-[#C3B3CD]">
+                  <span>{formatDateTime(note.updatedAt || note.createdAt)}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => openEdit(note)}
+                      aria-label={`Edit ${note.title}`}
+                      className="p-1.5 rounded-lg hover:bg-[#F4E7F8] dark:hover:bg-[#3A2F4B] disabled:opacity-50"
+                    >
+                      <Edit3 size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDelete(note.id)}
+                      aria-label={`Delete ${note.title}`}
+                      className="p-1.5 rounded-lg hover:bg-[#F2DDDC] dark:hover:bg-[#493241] text-[#9B3B3B] dark:text-[#F6BCBA] disabled:opacity-50"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
       <Modal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => !saving && setModalOpen(false)}
         title={editingId ? 'Edit Note' : 'Create Note'}
       >
         <form onSubmit={handleSave} className="space-y-3.5">
@@ -276,10 +350,12 @@ export function Notes() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={saving} onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">{editingId ? 'Save Note' : 'Add Note'}</Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : editingId ? 'Save Note' : 'Add Note'}
+            </Button>
           </div>
         </form>
       </Modal>

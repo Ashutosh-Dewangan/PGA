@@ -1,21 +1,25 @@
 import { useState, useRef, useEffect } from 'react';
-import { Sparkles, Send, ArrowUpRight } from 'lucide-react';
+import { Sparkles, Send, ArrowUpRight, Loader2 } from 'lucide-react';
 import { useAppData, useRouter } from '../../hooks/useAppContexts';
 import { sendCompanionMessage } from '../../services/aiService';
 
 export function AIAssistantCard() {
-const { conversations: storedConversations, setConversations } = useAppData();
-
-const conversations = Array.isArray(storedConversations)
-  ? storedConversations
-  : [];
+  const {
+    conversations,
+    conversationsLoading,
+    createConversation,
+    updateConversation,
+    appendChatMessage,
+  } = useAppData();
   const { navigate } = useRouter();
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const chatEndRef = useRef(null);
 
-  const activeConv = conversations[0] || {
-    id: 'conv-default',
+  const safeConversations = Array.isArray(conversations) ? conversations : [];
+  const activeConv = safeConversations[0] || {
+    id: null,
     mode: 'guidance',
     messages: [
       {
@@ -37,68 +41,55 @@ const conversations = Array.isArray(storedConversations)
     const trimmed = input.trim();
     if (!trimmed || isTyping) return;
 
-    const userMsg = {
-      id: `msg-${Date.now()}`,
-      sender: 'user',
-      text: trimmed,
-      timestamp: new Date().toISOString(),
-    };
-
+    setErrorMsg('');
     setInput('');
-    setConversations((prev) => {
-  const safePrev = Array.isArray(prev) ? prev : [];
 
-  if (safePrev.length === 0) {
-    return [
-      {
-        id: `conv-${Date.now()}`,
+    let targetConv = safeConversations[0] || null;
+
+    if (!targetConv) {
+      const createdRes = await createConversation({
         title: trimmed.slice(0, 32),
         mode: 'guidance',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        messages: [userMsg],
-      },
-    ];
-  }
+      });
+      if (!createdRes?.ok) {
+        setErrorMsg(createdRes?.error || 'Could not start chat.');
+        setInput(trimmed);
+        return;
+      }
+      targetConv = createdRes.data;
+    } else if (
+      targetConv.title === 'New Conversation' ||
+      targetConv.title === 'Morning Check-in & Clarity'
+    ) {
+      await updateConversation(targetConv.id, { title: trimmed.slice(0, 32) });
+    }
 
-  return safePrev.map((c, idx) =>
-    idx === 0
-      ? {
-          ...c,
-          updatedAt: new Date().toISOString(),
-          messages: [...(Array.isArray(c.messages) ? c.messages : []), userMsg],
-        }
-      : c
-  );
-});
+    const userRes = await appendChatMessage(targetConv.id, {
+      sender: 'user',
+      text: trimmed,
+      isMock: false,
+    });
+    if (!userRes?.ok) {
+      setErrorMsg(userRes?.error || 'Could not send message.');
+      setInput(trimmed);
+      return;
+    }
 
     setIsTyping(true);
     try {
       const response = await sendCompanionMessage({
         message: trimmed,
-        mode: activeConv.mode || 'guidance',
-        history: activeConv.messages,
+        mode: targetConv.mode || 'guidance',
+        history: [...(targetConv.messages || []), userRes.data],
       });
 
-      const aiMsg = {
-        id: `msg-${Date.now() + 1}`,
+      await appendChatMessage(targetConv.id, {
         sender: 'ai',
         text: response.text,
-        timestamp: new Date().toISOString(),
-        isMock: response.isMock,
-      };
-
-      setConversations((prev) =>
-        prev.map((c, idx) =>
-          idx === 0
-            ? {
-                ...c,
-                updatedAt: new Date().toISOString(),
-                messages: [...c.messages, aiMsg],
-              }
-            : c
-        )
-      );
+        isMock: Boolean(response.isMock),
+      });
+    } catch {
+      setErrorMsg('Unable to reply right now.');
     } finally {
       setIsTyping(false);
     }
@@ -120,14 +111,25 @@ const conversations = Array.isArray(storedConversations)
       </div>
 
       <div className="chat-area">
-        {activeConv.messages.slice(-6).map((msg) => (
-          <div key={msg.id} className={`chat-bubble ${msg.sender}`}>
-            {msg.text}
+        {conversationsLoading && safeConversations.length === 0 ? (
+          <div className="flex items-center gap-2 text-[11px] text-[#8E7E98] py-3">
+            <Loader2 size={13} className="animate-spin" /> Loading chat...
           </div>
-        ))}
+        ) : (
+          activeConv.messages.slice(-6).map((msg) => (
+            <div key={msg.id} className={`chat-bubble ${msg.sender}`}>
+              {msg.text}
+            </div>
+          ))
+        )}
         {isTyping && (
           <div className="chat-bubble ai opacity-75 italic">
             Thinking (demo response)...
+          </div>
+        )}
+        {errorMsg && (
+          <div className="text-[10px] font-semibold text-[#9B3B3B] dark:text-[#F6BCBA] px-1">
+            {errorMsg}
           </div>
         )}
         <div ref={chatEndRef} />
