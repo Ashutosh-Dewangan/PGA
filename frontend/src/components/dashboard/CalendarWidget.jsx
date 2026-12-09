@@ -3,7 +3,9 @@ import { getMonthCalendarCells, formatDate } from '../../utils/dateUtils';
 import { useAppData, useRouter } from '../../hooks/useAppContexts';
 
 export function CalendarWidget() {
-  const { goals } = useAppData();
+  const { goals: storedGoals } = useAppData();
+
+const goals = Array.isArray(storedGoals) ? storedGoals : [];
   const { navigate } = useRouter();
   const { monthName, todayDate, cells } = getMonthCalendarCells(new Date());
 

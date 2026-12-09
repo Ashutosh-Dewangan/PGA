@@ -38,40 +38,45 @@ function Settings() {
   const { settings, setSettings, clearLocalData, restoreSampleData } = useAppData();
   const { navigate } = useRouter();
 
-  const [name, setName] = useState(user?.name || 'Ashu');
-  const [email, setEmail] = useState(user?.email || 'ashu@pguidesa.demo');
+  const [name, setName] = useState(user?.name || '');
   const [focusArea, setFocusArea] = useState(
-    user?.focusArea || 'Personal Clarity & Study Balance'
+    user?.focusArea || 'Personal Clarity & Well-being'
   );
   const [bio, setBio] = useState(user?.bio || '');
   const [avatarColor, setAvatarColor] = useState(user?.avatarColor || '#C8A8E9');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileError, setProfileError] = useState('');
 
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [dataNotice, setDataNotice] = useState('');
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     setProfileError('');
+    setProfileSaved(false);
     if (!name.trim()) {
       setProfileError('Name cannot be empty.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
-      setProfileError('Please enter a valid email.');
-      return;
-    }
 
-    updateProfile({
-      name: name.trim(),
-      email: email.trim(),
-      focusArea: focusArea.trim(),
-      bio: bio.trim(),
-      avatarColor,
-    });
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 2400);
+    setProfileSaving(true);
+    try {
+      const res = await updateProfile({
+        name: name.trim(),
+        focusArea: focusArea.trim(),
+        bio: bio.trim(),
+        avatarColor,
+      });
+      if (!res?.ok) {
+        setProfileError(res?.error || 'Could not update profile.');
+        return;
+      }
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 2400);
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   const toggleNotificationPref = (key) => {
@@ -97,8 +102,8 @@ function Settings() {
     setTimeout(() => setDataNotice(''), 3000);
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -175,14 +180,14 @@ function Settings() {
 
             <div>
               <label htmlFor="settings-email" className="block text-xs font-bold mb-1">
-                Email (Demo)
+                Email
               </label>
               <input
                 id="settings-email"
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-[#C8A8E9]/35 bg-white/80 dark:bg-[#201B2B] text-sm outline-none"
+                value={user?.email || ''}
+                readOnly
+                className="w-full px-3.5 py-2 rounded-xl border border-[#C8A8E9]/35 bg-[#F4E7F8]/40 dark:bg-[#201B2B]/60 text-sm outline-none opacity-80 cursor-not-allowed"
               />
             </div>
           </div>
@@ -216,7 +221,9 @@ function Settings() {
             </div>
           </div>
 
-          <Button type="submit">Save Profile Changes</Button>
+          <Button type="submit" disabled={profileSaving}>
+            {profileSaving ? 'Saving...' : 'Save Profile Changes'}
+          </Button>
         </form>
       </Card>
 
@@ -383,7 +390,7 @@ function Settings() {
           </div>
 
           <Button variant="danger" onClick={handleLogout}>
-            <LogOut size={15} /> Log Out of Demo Session
+            <LogOut size={15} /> Log Out
           </Button>
         </Card>
       </div>
@@ -396,7 +403,7 @@ function Settings() {
       >
         <p className="text-xs sm:text-sm text-[#6E5C7E] dark:text-[#C3B3CD] mb-4 leading-relaxed">
           This will permanently erase your local journal entries, notes, reflections, goals, mood history, and chat conversations from this browser&apos;s{' '}
-          <code>localStorage</code>. Your current demo login session will stay active.
+          <code>localStorage</code>. Your current signed-in session will stay active.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setClearModalOpen(false)}>

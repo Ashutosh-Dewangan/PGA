@@ -4,7 +4,11 @@ import { useAppData, useRouter } from '../../hooks/useAppContexts';
 import { sendCompanionMessage } from '../../services/aiService';
 
 export function AIAssistantCard() {
-  const { conversations, setConversations } = useAppData();
+const { conversations: storedConversations, setConversations } = useAppData();
+
+const conversations = Array.isArray(storedConversations)
+  ? storedConversations
+  : [];
   const { navigate } = useRouter();
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -42,28 +46,31 @@ export function AIAssistantCard() {
 
     setInput('');
     setConversations((prev) => {
-      if (prev.length === 0) {
-        return [
-          {
-            id: `conv-${Date.now()}`,
-            title: trimmed.slice(0, 32),
-            mode: 'guidance',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            messages: [userMsg],
-          },
-        ];
-      }
-      return prev.map((c, idx) =>
-        idx === 0
-          ? {
-              ...c,
-              updatedAt: new Date().toISOString(),
-              messages: [...c.messages, userMsg],
-            }
-          : c
-      );
-    });
+  const safePrev = Array.isArray(prev) ? prev : [];
+
+  if (safePrev.length === 0) {
+    return [
+      {
+        id: `conv-${Date.now()}`,
+        title: trimmed.slice(0, 32),
+        mode: 'guidance',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messages: [userMsg],
+      },
+    ];
+  }
+
+  return safePrev.map((c, idx) =>
+    idx === 0
+      ? {
+          ...c,
+          updatedAt: new Date().toISOString(),
+          messages: [...(Array.isArray(c.messages) ? c.messages : []), userMsg],
+        }
+      : c
+  );
+});
 
     setIsTyping(true);
     try {

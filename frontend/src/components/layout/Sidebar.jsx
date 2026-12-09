@@ -16,8 +16,8 @@ export function Sidebar({
     if (onCloseMobile) onCloseMobile();
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
     if (onCloseMobile) onCloseMobile();
   };

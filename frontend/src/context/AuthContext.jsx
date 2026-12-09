@@ -1,168 +1,452 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AuthContext } from './contexts';
-import { readStorage, writeStorage, STORAGE_KEYS } from '../utils/storage';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { removeStorage, STORAGE_KEYS } from '../utils/storage';
 
-const DEFAULT_DEMO_USER = {
-  id: 'demo-user-ashu',
-  name: 'Ashu',
-  email: 'ashu@pguidesa.demo',
-  role: 'Demo Explorer',
-  focusArea: 'Personal Clarity & Study Balance',
-  bio: 'Building calm, steady daily momentum on PGA.',
-  avatarColor: '#C8A8E9',
-  isDemo: true,
-  provider: 'demo-localstorage',
-};
+function mapUserWithProfile(authUser, profile = null) {
+  if (!authUser) return null;
+  const metaName =
+    authUser.user_metadata?.full_name ||
+    authUser.user_metadata?.name ||
+    authUser.email?.split('@')[0] ||
+    'Member';
 
-function getInitialUsersDb() {
-  const existing = readStorage(STORAGE_KEYS.AUTH_USERS_DB, null);
-  if (Array.isArray(existing) && existing.length > 0) return existing;
-  const seeded = [{ ...DEFAULT_DEMO_USER, demoPass: 'demo1234' }];
-  writeStorage(STORAGE_KEYS.AUTH_USERS_DB, seeded);
-  return seeded;
+  return {
+    id: authUser.id,
+    email: profile?.email || authUser.email || '',
+    name: profile?.full_name?.trim() || metaName,
+    role: profile?.role || 'Member',
+    focusArea: profile?.focus_area || 'Personal Clarity & Well-being',
+    bio: profile?.bio || '',
+    avatarColor: profile?.avatar_color || '#C8A8E9',
+    avatarUrl:
+      profile?.avatar_url ||
+      authUser.user_metadata?.avatar_url ||
+      authUser.user_metadata?.picture ||
+      null,
+    emailConfirmed: Boolean(authUser.email_confirmed_at),
+    provider: 'supabase',
+  };
 }
 
-function getInitialSessionUser() {
-  const initialized = readStorage(STORAGE_KEYS.AUTH_INITIALIZED, false);
-  if (!initialized) {
-    // Preserve immediate access to the existing Dashboard on first load while keeping full Demo Auth flow active.
-    writeStorage(STORAGE_KEYS.AUTH_INITIALIZED, true);
-    writeStorage(STORAGE_KEYS.AUTH_USER, DEFAULT_DEMO_USER);
-    getInitialUsersDb();
-    return DEFAULT_DEMO_USER;
+function formatAuthErrorMessage(error) {
+  if (!error) return 'An unexpected authentication error occurred.';
+  const msg = error.message || String(error);
+  const lower = msg.toLowerCase();
+
+  if (lower.includes('invalid login credentials')) {
+    return 'Incorrect email or password. Please check your credentials and try again.';
   }
-  return readStorage(STORAGE_KEYS.AUTH_USER, null);
+  if (lower.includes('email not confirmed')) {
+    return 'Please verify your email address before signing in. Check your inbox or resend the verification link.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'An account with this email already exists. Please sign in instead.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Too many attempts. Please wait a moment before trying again.';
+  }
+  if (lower.includes('jwt expired') || lower.includes('refresh_token_not_found')) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  return msg;
 }
 
-function sanitizeUser(record) {
-  if (!record) return null;
-  const copy = { ...record };
-  delete copy.demoPass;
-  return copy;
+function extractUrlAuthError() {
+  try {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const searchParams = new URLSearchParams(window.location.search);
+    const errDesc =
+      hashParams.get('error_description') ||
+      searchParams.get('error_description') ||
+      hashParams.get('error') ||
+      searchParams.get('error');
+
+    if (errDesc) {
+      window.history.replaceState(null, '', window.location.pathname);
+      return decodeURIComponent(errDesc.replace(/\+/g, ' '));
+    }
+  } catch {
+    // Ignore URL parsing errors
+  }
+  return '';
 }
 
-/**
- * AuthProvider (Prototype localStorage Demo Auth)
- * Designed with an adapter interface ready to swap for Supabase Auth in production.
- */
+async function fetchOrEnsureProfile(authUser) {
+  if (!supabase || !authUser) return null;
+
+  const { data: existing, error: fetchError } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (!fetchError && existing) {
+    return existing;
+  }
+
+  // Fallback if user was created before the DB trigger was installed
+  const fallbackName =
+    authUser.user_metadata?.full_name ||
+    authUser.user_metadata?.name ||
+    '';
+  const fallbackAvatar =
+    authUser.user_metadata?.avatar_url ||
+    authUser.user_metadata?.picture ||
+    null;
+
+  const { data: created, error: upsertError } = await supabase
+    .from('profiles')
+    .upsert(
+      {
+        id: authUser.id,
+        full_name: fallbackName,
+        email: authUser.email || null,
+        avatar_url: fallbackAvatar,
+      },
+      { onConflict: 'id' }
+    )
+    .select('*')
+    .maybeSingle();
+
+  if (upsertError) {
+    console.warn('Could not sync user profile row:', upsertError.message);
+    return null;
+  }
+
+  return created;
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getInitialSessionUser);
-  const [rememberMe, setRememberMe] = useState(() =>
-    readStorage(STORAGE_KEYS.AUTH_REMEMBER, true)
+  const [session, setSession] = useState(null);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(() =>
+    Boolean(isSupabaseConfigured && supabase)
   );
+  const [authNotice, setAuthNotice] = useState(() =>
+    !isSupabaseConfigured || !supabase
+      ? 'Supabase environment variables are missing. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
+      : extractUrlAuthError()
+  );
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
-  const persistSession = useCallback((nextUser, shouldRemember = true) => {
-    setUser(nextUser);
-    setRememberMe(shouldRemember);
-    writeStorage(STORAGE_KEYS.AUTH_INITIALIZED, true);
-    writeStorage(STORAGE_KEYS.AUTH_REMEMBER, shouldRemember);
-    writeStorage(STORAGE_KEYS.AUTH_USER, nextUser);
+  const hadActiveSessionRef = useRef(false);
+  const manualLogoutRef = useRef(false);
+
+  const syncSessionUser = useCallback(async (nextSession) => {
+    setSession(nextSession);
+
+    if (!nextSession?.user) {
+      setUser(null);
+      return;
+    }
+
+    hadActiveSessionRef.current = true;
+    const profile = await fetchOrEnsureProfile(nextSession.user);
+    setUser(mapUserWithProfile(nextSession.user, profile));
   }, []);
 
-  const login = useCallback(
-    ({ email, password, remember = true }) => {
-      const normalizedEmail = email.trim().toLowerCase();
-      const users = getInitialUsersDb();
-      const found = users.find((u) => u.email.toLowerCase() === normalizedEmail);
+  useEffect(() => {
+    // Clean up legacy prototype localStorage auth keys
+    removeStorage(STORAGE_KEYS.AUTH_USER);
+    removeStorage(STORAGE_KEYS.AUTH_USERS_DB);
+    removeStorage(STORAGE_KEYS.AUTH_REMEMBER);
+    removeStorage(STORAGE_KEYS.AUTH_INITIALIZED);
 
-      if (!found) {
-        return {
-          ok: false,
-          error: 'No demo account found for that email. Try signing up or using the Demo Account button.',
-        };
+    if (!isSupabaseConfigured || !supabase) {
+      return undefined;
+    }
+
+    let mounted = true;
+
+    const initAuth = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!mounted) return;
+
+        if (error) {
+          setAuthNotice(formatAuthErrorMessage(error));
+          await syncSessionUser(null);
+        } else {
+          await syncSessionUser(data?.session || null);
+        }
+      } catch (err) {
+        if (mounted) {
+          setAuthNotice(formatAuthErrorMessage(err));
+          setUser(null);
+          setSession(null);
+        }
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+
+    initAuth();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+      if (!mounted) return;
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      } else if (event === 'SIGNED_IN') {
+        manualLogoutRef.current = false;
+        setAuthNotice('');
+      } else if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
+        if (hadActiveSessionRef.current && !manualLogoutRef.current) {
+          setAuthNotice('Your session has expired. Please sign in again.');
+        }
+        hadActiveSessionRef.current = false;
+        manualLogoutRef.current = false;
       }
 
-      if (found.demoPass && found.demoPass !== password) {
-        return {
-          ok: false,
-          error: 'Incorrect password for this demo account.',
-        };
-      }
+      await syncSessionUser(nextSession);
+      if (mounted) setAuthLoading(false);
+    });
 
-      const safeUser = sanitizeUser(found);
-      persistSession({ ...safeUser, provider: 'demo-localstorage' }, remember);
-      return { ok: true, user: safeUser };
-    },
-    [persistSession]
-  );
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [syncSessionUser]);
 
-  const loginDemo = useCallback(() => {
-    const users = getInitialUsersDb();
-    const demoRecord = users.find((u) => u.id === DEFAULT_DEMO_USER.id) || DEFAULT_DEMO_USER;
-    const safeUser = sanitizeUser(demoRecord);
-    persistSession({ ...safeUser, isDemo: true, provider: 'demo-localstorage' }, true);
-    return { ok: true, user: safeUser };
-  }, [persistSession]);
+  const clearAuthNotice = useCallback(() => {
+    setAuthNotice('');
+  }, []);
 
-  const signup = useCallback(
-    ({ name, email, password }) => {
-      const normalizedEmail = email.trim().toLowerCase();
-      const users = getInitialUsersDb();
-      if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-        return {
-          ok: false,
-          error: 'A demo account with this email already exists. Please log in instead.',
-        };
-      }
+  const login = useCallback(async ({ email, password }) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
 
-      const newUser = {
-        id: `demo-${Date.now()}`,
-        name: name.trim(),
-        email: normalizedEmail,
-        role: 'Member (Demo)',
-        focusArea: 'Well-being & Productivity',
-        bio: 'Exploring PGA personal guidance tools.',
-        avatarColor: '#E3AADD',
-        isDemo: true,
-        provider: 'demo-localstorage',
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) {
+      const msg = formatAuthErrorMessage(error);
+      const needsVerification = error.message
+        ?.toLowerCase()
+        .includes('email not confirmed');
+      return { ok: false, error: msg, needsVerification };
+    }
+
+    setAuthNotice('');
+    return { ok: true, session: data.session, user: data.user };
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: formatAuthErrorMessage(error) };
+    }
+
+    return { ok: true };
+  }, []);
+
+  const signup = useCallback(async ({ name, email, password }) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
+
+    const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+
+    const { data, error } = await supabase.auth.signUp({
+      email: trimmedEmail,
+      password,
+      options: {
+        data: {
+          full_name: trimmedName,
+          name: trimmedName,
+        },
+        emailRedirectTo: `${window.location.origin}/login`,
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: formatAuthErrorMessage(error) };
+    }
+
+    // Supabase returns an empty identities array when an unconfirmed/existing email collides under obfuscation
+    if (
+      data?.user &&
+      Array.isArray(data.user.identities) &&
+      data.user.identities.length === 0
+    ) {
+      return {
+        ok: false,
+        error:
+          'An account with this email may already exist. Please sign in or reset your password.',
       };
+    }
 
-      writeStorage(STORAGE_KEYS.AUTH_USERS_DB, [
-        ...users,
-        { ...newUser, demoPass: password },
-      ]);
-      persistSession(newUser, true);
-      return { ok: true, user: newUser };
-    },
-    [persistSession]
-  );
+    const requiresEmailVerification = Boolean(data?.user && !data?.session);
+    return {
+      ok: true,
+      requiresEmailVerification,
+      email: trimmedEmail,
+      user: data?.user || null,
+    };
+  }, []);
+
+  const resendVerificationEmail = useCallback(async (email) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
+
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: formatAuthErrorMessage(error) };
+    }
+
+    return { ok: true };
+  }, []);
+
+  const sendPasswordReset = useCallback(async (email) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/login`,
+    });
+
+    if (error) {
+      return { ok: false, error: formatAuthErrorMessage(error) };
+    }
+
+    return { ok: true };
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword) => {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase client is not configured.' };
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      return { ok: false, error: formatAuthErrorMessage(error) };
+    }
+
+    setIsPasswordRecovery(false);
+    return { ok: true };
+  }, []);
 
   const updateProfile = useCallback(
-    (updates) => {
-      setUser((prev) => {
-        if (!prev) return prev;
-        const updated = { ...prev, ...updates };
-        writeStorage(STORAGE_KEYS.AUTH_USER, updated);
-        const users = getInitialUsersDb();
-        const nextDb = users.map((u) =>
-          u.id === prev.id ? { ...u, ...updates } : u
-        );
-        writeStorage(STORAGE_KEYS.AUTH_USERS_DB, nextDb);
-        return updated;
-      });
+    async (updates) => {
+      if (!isSupabaseConfigured || !supabase || !session?.user) {
+        return { ok: false, error: 'You must be signed in to update your profile.' };
+      }
+
+      const dbPayload = {};
+      if (updates.name !== undefined) dbPayload.full_name = updates.name.trim();
+      if (updates.focusArea !== undefined) dbPayload.focus_area = updates.focusArea.trim();
+      if (updates.bio !== undefined) dbPayload.bio = updates.bio.trim();
+      if (updates.avatarColor !== undefined) dbPayload.avatar_color = updates.avatarColor;
+
+      const { data: updatedRow, error } = await supabase
+        .from('profiles')
+        .upsert(
+          {
+            id: session.user.id,
+            email: session.user.email || null,
+            ...dbPayload,
+          },
+          { onConflict: 'id' }
+        )
+        .select('*')
+        .single();
+
+      if (error) {
+        return { ok: false, error: formatAuthErrorMessage(error) };
+      }
+
+      if (updates.name !== undefined) {
+        await supabase.auth.updateUser({
+          data: { full_name: updates.name.trim(), name: updates.name.trim() },
+        });
+      }
+
+      setUser(mapUserWithProfile(session.user, updatedRow));
+      return { ok: true, profile: updatedRow };
     },
-    []
+    [session]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    manualLogoutRef.current = true;
+    setIsPasswordRecovery(false);
+    setAuthNotice('');
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.warn('Sign out error:', error.message);
+      }
+    }
+
+    hadActiveSessionRef.current = false;
+    setSession(null);
     setUser(null);
-    writeStorage(STORAGE_KEYS.AUTH_INITIALIZED, true);
-    writeStorage(STORAGE_KEYS.AUTH_USER, null);
   }, []);
 
   const value = useMemo(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
-      rememberMe,
-      authMode: 'demo-localstorage',
+      session,
+      accessToken: session?.access_token || null,
+      isAuthenticated: Boolean(session?.user && user),
+      authLoading,
+      authNotice,
+      isPasswordRecovery,
+      authMode: 'supabase',
+      clearAuthNotice,
       login,
-      loginDemo,
+      loginWithGoogle,
       signup,
+      resendVerificationEmail,
+      sendPasswordReset,
+      updatePassword,
       updateProfile,
       logout,
     }),
-    [user, rememberMe, login, loginDemo, signup, updateProfile, logout]
+    [
+      user,
+      session,
+      authLoading,
+      authNotice,
+      isPasswordRecovery,
+      clearAuthNotice,
+      login,
+      loginWithGoogle,
+      signup,
+      resendVerificationEmail,
+      sendPasswordReset,
+      updatePassword,
+      updateProfile,
+      logout,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

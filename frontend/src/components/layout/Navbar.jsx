@@ -55,7 +55,15 @@ export function Navbar({ onOpenMobileMenu }) {
   const { dark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const { currentPath, navigate } = useRouter();
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useAppData();
+  const {
+  notifications: notificationData,
+  markNotificationRead,
+  markAllNotificationsRead,
+} = useAppData();
+
+const notifications = Array.isArray(notificationData)
+  ? notificationData
+  : [];
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -77,8 +85,8 @@ export function Navbar({ onOpenMobileMenu }) {
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const firstName = user?.name?.split(' ')[0] || 'Ashu';
-  const initials = (user?.name || 'Ashu')
+  const firstName = user?.name?.split(' ')[0] || 'Member';
+  const initials = (user?.name || 'M')
     .split(' ')
     .map((p) => p[0])
     .join('')
@@ -101,9 +109,9 @@ export function Navbar({ onOpenMobileMenu }) {
           '/settings': 'Settings',
         }[currentPath] || 'PGA Workspace';
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setProfileOpen(false);
-    logout();
+    await logout();
     navigate('/login');
   };
 
@@ -252,13 +260,14 @@ export function Navbar({ onOpenMobileMenu }) {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold truncate text-[#483957] dark:text-[#F4E7F8]">
-                    {user?.name || 'Ashu'}
+                    {user?.name || 'Member'}
                   </div>
                   <div className="text-[11px] text-[#8E7E98] dark:text-[#C3B3CD] truncate">
-                    {user?.email || 'ashu@pguidesa.demo'}
+                    {user?.email || ''}
                   </div>
                   <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-[#F4E7F8] dark:bg-[#3D314F] text-[10px] font-bold text-[#76569A] dark:text-[#E3AADD]">
-                    <Sparkles size={10} /> Demo Session
+                    <Sparkles size={10} />{' '}
+                    {user?.emailConfirmed ? 'Verified Account' : 'PGA Account'}
                   </span>
                 </div>
               </div>
