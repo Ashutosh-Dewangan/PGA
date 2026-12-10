@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Wind,
   Timer,
@@ -11,10 +11,11 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
-import { useAppData } from '../hooks/useAppContexts';
+import { useAppData, useRouter } from '../hooks/useAppContexts';
 import { getTodayISO } from '../utils/dateUtils';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
+import MusicLibrarySection from '../components/music/MusicLibrarySection';
 
 const BREATH_PHASES = [
   { label: 'Inhale Slowly', seconds: 4, scale: 'scale-115' },
@@ -46,6 +47,14 @@ const RELAXING_PROMPTS = [
 
 function TakeBreak() {
   const { recordActivity, saveReflection, reflections } = useAppData();
+  const { routeState } = useRouter();
+  const musicSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (routeState?.focusMusic && musicSectionRef.current) {
+      musicSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [routeState]);
 
   // Breathing Exercise state
   const [breathMinutes, setBreathMinutes] = useState(2);
@@ -415,6 +424,11 @@ function TakeBreak() {
           </Card>
         </div>
       </div>
+
+      {/* Row 3: Curated Music & Soundscapes */}
+      <section ref={musicSectionRef} aria-label="Curated Music and Soundscapes" className="pt-2">
+        <MusicLibrarySection />
+      </section>
     </div>
   );
 }

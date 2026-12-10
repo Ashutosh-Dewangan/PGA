@@ -9,6 +9,12 @@ import {
   clearAllPGAData,
 } from '../utils/storage';
 import { INITIAL_NOTIFICATIONS } from '../data/seedData';
+import {
+  DEFAULT_PLAYLIST_ID,
+  MUSIC_CATEGORIES,
+  getPlaylistById,
+  getAdjacentPlaylist,
+} from '../data/playlists';
 import { getTodayISO } from '../utils/dateUtils';
 import {
   fetchUserTasks,
@@ -95,6 +101,37 @@ function normalizeCompanionContextPrefs(raw) {
   };
 }
 
+const VALID_MUSIC_CATEGORIES = new Set(['All', ...MUSIC_CATEGORIES]);
+
+const DEFAULT_MUSIC_PREFS = {
+  selectedPlaylistId: DEFAULT_PLAYLIST_ID,
+  selectedCategory: MUSIC_CATEGORIES[0],
+  mood: 'calm',
+  activity: 'studying',
+  intention: '',
+  playerOpen: false,
+};
+
+function normalizeMusicPrefs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return DEFAULT_MUSIC_PREFS;
+  }
+  const resolvedPlaylist = getPlaylistById(raw.selectedPlaylistId);
+  const selectedCategory = VALID_MUSIC_CATEGORIES.has(raw.selectedCategory)
+    ? raw.selectedCategory
+    : resolvedPlaylist.category;
+
+  return {
+    selectedPlaylistId: resolvedPlaylist.id,
+    selectedCategory,
+    mood: typeof raw.mood === 'string' && raw.mood ? raw.mood : 'calm',
+    activity:
+      typeof raw.activity === 'string' && raw.activity ? raw.activity : 'studying',
+    intention: typeof raw.intention === 'string' ? raw.intention : '',
+    playerOpen: raw.playerOpen === true,
+  };
+}
+
 export function AppDataProvider({ children }) {
   const { user } = useAuth();
   const userId = user?.id || null;
@@ -175,6 +212,11 @@ export function AppDataProvider({ children }) {
 
   // User-isolated AI personal context preferences (STRICTLY DISABLED BY DEFAULT)
   const [contextPrefsByOwner, setContextPrefsByOwner] = useState({});
+
+  // User-isolated Music & playlist preferences (synced across Dashboard & Take a Break)
+  const [musicPrefsByOwner, setMusicPrefsByOwner] = useState({});
+  const [musicExpandedByOwner, setMusicExpandedByOwner] = useState({});
+  const [musicExpandedViewByOwner, setMusicExpandedViewByOwner] = useState({});
 
   // Load all Supabase-backed user data whenever authenticated user changes
   useEffect(() => {
@@ -359,6 +401,120 @@ export function AppDataProvider({ children }) {
       });
     },
     [userId]
+  );
+
+  const musicPrefs = useMemo(() => {
+    if (!userId) return DEFAULT_MUSIC_PREFS;
+    if (musicPrefsByOwner[userId]) return musicPrefsByOwner[userId];
+    const stored = readStorage(`pga_music_prefs_${userId}`, null);
+    return normalizeMusicPrefs(stored);
+  }, [userId, musicPrefsByOwner]);
+
+  const selectedPlaylist = useMemo(
+    () => getPlaylistById(musicPrefs.selectedPlaylistId),
+    [musicPrefs.selectedPlaylistId]
+  );
+
+  const updateMusicPrefsState = useCallback(
+    (updater) => {
+      if (!userId) return;
+      setMusicPrefsByOwner((prev) => {
+        const current =
+          prev[userId] ||
+          normalizeMusicPrefs(readStorage(`pga_music_prefs_${userId}`, null));
+        const next = normalizeMusicPrefs(
+          typeof updater === 'function' ? updater(current) : { ...current, ...updater }
+        );
+        writeStorage(`pga_music_prefs_${userId}`, next);
+        return { ...prev, [userId]: next };
+      });
+    },
+    [userId]
+  );
+
+  const selectPlaylist = useCallback(
+    (playlistId, { openPlayer = true } = {}) => {
+      const playlist = getPlaylistById(playlistId);
+      updateMusicPrefsState((current) => ({
+        ...current,
+        selectedPlaylistId: playlist.id,
+        selectedCategory: playlist.category,
+        playerOpen: openPlayer ? true : current.playerOpen,
+      }));
+    },
+    [updateMusicPrefsState]
+  );
+
+  const isMusicPlayerOpen = Boolean(userId && musicPrefs.playerOpen);
+  const isMusicPlayerExpanded = Boolean(userId && musicExpandedByOwner[userId]);
+  const musicExpandedTab =
+    (userId && musicExpandedViewByOwner[userId]) || 'player';
+
+  const setMusicPlayerExpanded = useCallback(
+    (expanded, tab) => {
+      if (!userId) return;
+      setMusicExpandedByOwner((prev) => ({ ...prev, [userId]: Boolean(expanded) }));
+      if (tab) {
+        setMusicExpandedViewByOwner((prev) => ({ ...prev, [userId]: tab }));
+      }
+    },
+    [userId]
+  );
+
+  const openMusicPlayer = useCallback(
+    (playlistId = null, { expand = false, tab = 'player' } = {}) => {
+      if (!userId) return;
+      const target = getPlaylistById(playlistId || musicPrefs.selectedPlaylistId);
+      updateMusicPrefsState((current) => ({
+        ...current,
+        selectedPlaylistId: target.id,
+        selectedCategory: target.category,
+        playerOpen: true,
+      }));
+      setMusicExpandedByOwner((prev) => ({ ...prev, [userId]: Boolean(expand) }));
+      setMusicExpandedViewByOwner((prev) => ({ ...prev, [userId]: tab }));
+    },
+    [userId, musicPrefs.selectedPlaylistId, updateMusicPrefsState]
+  );
+
+  const closeMusicPlayer = useCallback(() => {
+    if (!userId) return;
+    setMusicExpandedByOwner((prev) => ({ ...prev, [userId]: false }));
+    updateMusicPrefsState((current) => ({
+      ...current,
+      playerOpen: false,
+    }));
+  }, [userId, updateMusicPrefsState]);
+
+  const playNextPlaylist = useCallback(() => {
+    const next = getAdjacentPlaylist(musicPrefs.selectedPlaylistId, 1);
+    if (next) selectPlaylist(next.id, { openPlayer: true });
+  }, [musicPrefs.selectedPlaylistId, selectPlaylist]);
+
+  const playPreviousPlaylist = useCallback(() => {
+    const prevItem = getAdjacentPlaylist(musicPrefs.selectedPlaylistId, -1);
+    if (prevItem) selectPlaylist(prevItem.id, { openPlayer: true });
+  }, [musicPrefs.selectedPlaylistId, selectPlaylist]);
+
+  const selectMusicCategory = useCallback(
+    (category) => {
+      if (!VALID_MUSIC_CATEGORIES.has(category)) return;
+      updateMusicPrefsState((current) => ({
+        ...current,
+        selectedCategory: category,
+      }));
+    },
+    [updateMusicPrefsState]
+  );
+
+  const updateMusicRecommendationInputs = useCallback(
+    (inputs) => {
+      updateMusicPrefsState((current) => ({
+        ...current,
+        ...inputs,
+      }));
+    },
+    [updateMusicPrefsState]
   );
 
   // -------------------------------------------------------------------------
@@ -1095,6 +1251,19 @@ export function AppDataProvider({ children }) {
       companionContextPrefs,
       toggleCompanionContextEnabled,
       toggleCompanionContextCategory,
+      musicPrefs,
+      selectedPlaylist,
+      selectPlaylist,
+      selectMusicCategory,
+      updateMusicRecommendationInputs,
+      isMusicPlayerOpen,
+      isMusicPlayerExpanded,
+      musicExpandedTab,
+      setMusicPlayerExpanded,
+      openMusicPlayer,
+      closeMusicPlayer,
+      playNextPlaylist,
+      playPreviousPlaylist,
       activityLog,
       recordActivity,
       settings,
@@ -1163,6 +1332,19 @@ export function AppDataProvider({ children }) {
       companionContextPrefs,
       toggleCompanionContextEnabled,
       toggleCompanionContextCategory,
+      musicPrefs,
+      selectedPlaylist,
+      selectPlaylist,
+      selectMusicCategory,
+      updateMusicRecommendationInputs,
+      isMusicPlayerOpen,
+      isMusicPlayerExpanded,
+      musicExpandedTab,
+      setMusicPlayerExpanded,
+      openMusicPlayer,
+      closeMusicPlayer,
+      playNextPlaylist,
+      playPreviousPlaylist,
       activityLog,
       recordActivity,
       settings,

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import {
   Info,
   History,
@@ -8,9 +8,12 @@ import {
   AlertCircle,
   ShieldCheck,
   SlidersHorizontal,
+  Music2,
+  ArrowRight,
 } from 'lucide-react';
-import { useAppData, useAuth } from '../hooks/useAppContexts';
+import { useAppData, useAuth, useRouter } from '../hooks/useAppContexts';
 import { sendCompanionMessage } from '../services/aiService';
+import { detectCompanionMusicSuggestion } from '../utils/musicRecommendations';
 import ModeSelector from '../components/companion/ModeSelector';
 import ChatHistory from '../components/companion/ChatHistory';
 import ChatWindow from '../components/companion/ChatWindow';
@@ -34,6 +37,7 @@ const CATEGORY_LABELS = {
 
 function Companion() {
   const { accessToken } = useAuth();
+  const { navigate } = useRouter();
   const {
     conversations,
     conversationsLoading,
@@ -46,6 +50,8 @@ function Companion() {
     companionContextPrefs,
     toggleCompanionContextEnabled,
     toggleCompanionContextCategory,
+    selectPlaylist,
+    openMusicPlayer,
   } = useAppData();
 
   const [selectedId, setSelectedId] = useState(null);
@@ -55,11 +61,24 @@ function Companion() {
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [contextPanelOpen, setContextPanelOpen] = useState(false);
   const [lastContextUsed, setLastContextUsed] = useState([]);
+  const [dismissedMusicKey, setDismissedMusicKey] = useState('');
   const sendingRef = useRef(false);
 
   const activeConversation =
     conversations.find((c) => c.id === selectedId) || conversations[0] || null;
   const activeMode = activeConversation?.mode || draftMode;
+
+  const musicSuggestion = useMemo(
+    () => detectCompanionMusicSuggestion(activeConversation?.messages, activeMode),
+    [activeConversation?.messages, activeMode]
+  );
+
+  const currentMusicSuggestionKey = musicSuggestion
+    ? `${activeConversation?.id || 'draft'}:${activeConversation?.messages?.length || 0}:${musicSuggestion.category}`
+    : '';
+  const showMusicSuggestion = Boolean(
+    musicSuggestion && currentMusicSuggestionKey !== dismissedMusicKey
+  );
 
   const activeEligibleCategories = companionContextPrefs.enabled
     ? CONTEXT_CATEGORY_OPTIONS.filter(
@@ -383,11 +402,61 @@ function Companion() {
               <span>Loading your conversations...</span>
             </div>
           ) : (
-            <ChatWindow
-              conversation={activeConversation || { mode: activeMode, messages: [] }}
-              isTyping={isTyping}
-              onSendMessage={handleSendMessage}
-            />
+            <>
+              <ChatWindow
+                conversation={activeConversation || { mode: activeMode, messages: [] }}
+                isTyping={isTyping}
+                onSendMessage={handleSendMessage}
+              />
+
+              {showMusicSuggestion && (
+                <div
+                  role="status"
+                  className="mt-2.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#F4E7F8] via-[#F2DDDC]/80 to-[#C3C7F4]/60 dark:from-[#3A2F4B] dark:to-[#2D3049] border border-[#C8A8E9]/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 text-[#483957] dark:text-[#F4E7F8] font-semibold">
+                    <Music2
+                      size={15}
+                      className="text-[#76569A] dark:text-[#E3AADD] shrink-0"
+                    />
+                    <span>{musicSuggestion.promptText}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openMusicPlayer(musicSuggestion.playlistId, {
+                          expand: true,
+                          tab: 'player',
+                        });
+                      }}
+                      className="px-2.5 py-1 rounded-xl bg-white/90 dark:bg-[#201B2B] text-[#483957] dark:text-[#F4E7F8] font-extrabold text-[11px] border border-[#C8A8E9]/30 hover:brightness-95 transition"
+                    >
+                      Listen ({musicSuggestion.category})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        selectPlaylist(musicSuggestion.playlistId);
+                        navigate('/break', { focusMusic: true });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#C8A8E9] to-[#E3AADD] text-[#3A274B] font-extrabold text-[11px] border-0 hover:brightness-95 transition"
+                    >
+                      Take a Break <ArrowRight size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDismissedMusicKey(currentMusicSuggestionKey)}
+                      aria-label="Dismiss music suggestion"
+                      className="p-1 rounded-lg text-[#6E5C7E] dark:text-[#C3B3CD] hover:bg-white/60 dark:hover:bg-[#201B2B]/60 bg-transparent border-0"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

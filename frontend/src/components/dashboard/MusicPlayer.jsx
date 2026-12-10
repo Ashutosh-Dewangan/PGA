@@ -1,121 +1,78 @@
-import { useState, useEffect } from 'react';
-import {
-  Music2,
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  Shuffle,
-  Repeat,
-} from 'lucide-react';
-
-const TRACKS = [
-  { title: 'Peaceful Moments', subtitle: 'Relaxing Instrumental', duration: 180 },
-  { title: 'Monsoon Lo-Fi', subtitle: 'Soft Rain & Keys', duration: 210 },
-  { title: 'Morning Flute Calm', subtitle: 'Gentle Bansuri Ambient', duration: 195 },
-  { title: 'Evening Deep Focus', subtitle: 'Warm Pastel Synth', duration: 240 },
-];
+import { Music2, Play, ExternalLink, Library, Headphones } from 'lucide-react';
+import { useAppData } from '../../hooks/useAppContexts';
 
 export function MusicPlayer() {
-  const [trackIndex, setTrackIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(35);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState(false);
+  const { selectedPlaylist, isMusicPlayerOpen, openMusicPlayer } = useAppData();
 
-  const track = TRACKS[trackIndex];
-
-  useEffect(() => {
-    if (!playing) return undefined;
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          if (repeat) return 0;
-          setTrackIndex((idx) =>
-            shuffle
-              ? Math.floor(Math.random() * TRACKS.length)
-              : (idx + 1) % TRACKS.length
-          );
-          return 0;
-        }
-        return prev + 1;
-      });
-    }, 600);
-    return () => clearInterval(interval);
-  }, [playing, repeat, shuffle]);
-
-  const handleNext = () => {
-    setProgress(0);
-    setTrackIndex((idx) =>
-      shuffle ? Math.floor(Math.random() * TRACKS.length) : (idx + 1) % TRACKS.length
-    );
-  };
-
-  const handlePrev = () => {
-    setProgress(0);
-    setTrackIndex((idx) => (idx - 1 + TRACKS.length) % TRACKS.length);
-  };
+  const hasEmbed = Boolean(selectedPlaylist.embedUrl);
 
   return (
-    <section className="panel music-panel justify-between">
-      <h3 className="w-full">
-        <Music2 size={18} /> Now Playing
-      </h3>
-
-      <div className={`album-art transition-transform duration-300 ${playing ? 'scale-105' : ''}`}>
-        <Music2 size={40} />
+    <section
+      aria-label="Dashboard Music Widget"
+      className="panel music-panel justify-between text-[#3A274B]"
+    >
+      <div className="w-full flex items-center justify-between gap-2">
+        <h3 className="!mb-0 text-[#3A274B]">
+          <Music2 size={18} /> Curated Music
+        </h3>
+        <span className="px-2 py-0.5 rounded-full bg-white/75 text-[10px] font-extrabold text-[#5E4B70] shrink-0">
+          {selectedPlaylist.provider}
+        </span>
       </div>
 
-      <div className="music-info">
-        <strong>{track.title}</strong>
-        <span>{track.subtitle}</span>
+      <div
+        className="album-art shadow-xs border border-white/70 transition-transform duration-300 hover:scale-[1.03]"
+        style={{ background: selectedPlaylist.gradient }}
+      >
+        <Headphones size={38} className="text-[#483957]" />
       </div>
 
-      <div className="music-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${progress}%`, transition: 'width 0.3s linear' }} />
+      <div className="music-info w-full px-1">
+        <strong className="truncate text-[#3A274B] text-[13px]">
+          {selectedPlaylist.title}
+        </strong>
+        <span className="!text-[#5E4B70] font-semibold truncate">
+          {selectedPlaylist.category}
+        </span>
       </div>
 
-      <div className="music-controls">
+      <div className="w-full flex items-center gap-2 pt-2">
+        {hasEmbed ? (
+          <button
+            type="button"
+            onClick={() =>
+              openMusicPlayer(selectedPlaylist.id, { expand: true, tab: 'player' })
+            }
+            aria-label={`Play ${selectedPlaylist.title} in PGA`}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#483957] text-white text-[11px] font-extrabold border-0 hover:brightness-110 transition shadow-xs"
+          >
+            <Play size={13} />
+            {isMusicPlayerOpen ? 'Player' : 'Play'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() =>
+              openMusicPlayer(selectedPlaylist.id, { expand: true, tab: 'player' })
+            }
+            aria-label={`Open info for ${selectedPlaylist.title}`}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#483957] text-white text-[11px] font-extrabold border-0 hover:brightness-110 transition shadow-xs"
+          >
+            <ExternalLink size={13} />
+            Details
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={() => setShuffle((s) => !s)}
-          aria-label="Toggle shuffle"
-          className={`!bg-transparent !text-[#765B8A] ${shuffle ? '!bg-white/60' : ''}`}
-          title="Shuffle"
+          onClick={() =>
+            openMusicPlayer(selectedPlaylist.id, { expand: true, tab: 'browse' })
+          }
+          aria-label="Browse Music"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/85 text-[#3A274B] text-[11px] font-extrabold border border-white/90 hover:bg-white transition shadow-xs"
         >
-          <Shuffle size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={handlePrev}
-          aria-label="Previous track"
-          className="!bg-transparent !text-[#765B8A]"
-        >
-          <SkipBack size={19} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? 'Pause music' : 'Play music'}
-        >
-          {playing ? <Pause size={17} /> : <Play size={17} />}
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          aria-label="Next track"
-          className="!bg-transparent !text-[#765B8A]"
-        >
-          <SkipForward size={19} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setRepeat((r) => !r)}
-          aria-label="Toggle repeat"
-          className={`!bg-transparent !text-[#765B8A] ${repeat ? '!bg-white/60' : ''}`}
-          title="Repeat"
-        >
-          <Repeat size={16} />
+          <Library size={13} />
+          Browse Music
         </button>
       </div>
     </section>
