@@ -1,13 +1,26 @@
 /**
  * AI Companion Service Layer
  *
- * Clearly separates the frontend mock response system from future backend API integration.
- * Replace `USE_MOCK_AI` and implement `fetchBackendCompanionReply` when connecting to the backend.
+ * Connects frontend AI interfaces (Companion & Dashboard AIAssistantCard)
+ * to the authenticated Express Gemini backend endpoint.
  */
 
+const DEFAULT_API_BASE_URL = 'http://localhost:5000/api';
+const AI_REQUEST_TIMEOUT_MS = 25000;
+const MAX_HISTORY_SEND = 16;
+const MAX_HISTORY_ITEM_CHARS = 2000;
+
+function getCompanionChatEndpoint() {
+  const base = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(
+    /\/+$/,
+    ''
+  );
+  return `${base}/companion/chat`;
+}
+
 export const AI_SERVICE_CONFIG = {
-  USE_MOCK_AI: true,
-  API_ENDPOINT: '/api/companion/chat',
+  USE_MOCK_AI: false,
+  API_ENDPOINT: getCompanionChatEndpoint(),
 };
 
 export const AI_MODES = [
@@ -55,131 +68,203 @@ export const AI_MODES = [
   },
 ];
 
-const MOCK_RESPONSES = {
-  emotional: [
-    {
-      keywords: ['overwhelm', 'stress', 'anxious', 'pressure', 'expectation', 'tired', 'heavy'],
-      reply:
-        'It makes complete sense to feel weighed down when a lot is asking for your attention at once. You do not have to solve everything tonight. Try picking just one small thing that can wait until tomorrow, and take three slow breaths (inhale for 4 seconds, exhale for 6). What feels like the heaviest piece on your mind right now?',
-    },
-    {
-      keywords: ['exam', 'interview', 'nervous', 'scared', 'fear', 'worry'],
-      reply:
-        'Pre-performance nerves usually mean you care about the outcome, not that you are unprepared. Before you review anything else, ground yourself: notice 5 things you can see and drop your shoulders away from your ears. Would it help to list the 2 core topics you feel steady on so your brain remembers what is already working?',
-    },
-    {
-      keywords: ['lonely', 'alone', 'sad', 'down', 'low', 'cry'],
-      reply:
-        'Thank you for sharing that honestly. Carrying low days quietly can feel exhausting. Be gentle with yourself right now — even texting a trusted friend a simple "hey, how is your day going?" or stepping onto a balcony for fresh air can soften the heaviness. What is one small comfort that usually helps you feel a little steadier?',
-    },
-  ],
-  guidance: [
-    {
-      keywords: ['career', 'job', 'path', 'choice', 'decision', 'confused', 'college'],
-      reply:
-        'When two paths both feel compelling or risky, clarity often comes from comparing daily reality rather than distant outcomes. Ask yourself: (1) Which option builds skills I want to carry into the next 2 years? (2) Which regret would bother me less? Which two criteria matter most to you in this decision?',
-    },
-    {
-      keywords: ['routine', 'habit', 'evening', 'morning', 'sleep', 'consistent'],
-      reply:
-        'Routines stick best when they are tiny and anchored to something you already do. Instead of planning a 6-step ideal evening, try anchoring just one 10-minute wind-down ritual right after dinner (like putting your phone across the room and writing 2 lines in My Space). What is one habit you want to anchor first?',
-    },
-    {
-      keywords: ['boundary', 'family', 'friend', 'say no', 'communicate', 'guilt'],
-      reply:
-        'Setting boundaries with people you care about can bring up guilt, especially when you want to stay respectful. A warm structure is: Appreciation + Clear Limit + Alternative (e.g., "I really value catching up with you; I need to wrap up my study block until 8 PM, can we talk right after?"). Want to draft a message for your situation?',
-    },
-  ],
-  productivity: [
-    {
-      keywords: ['break', 'project', 'big', 'study', 'syllabus', 'assignment', 'steps'],
-      reply:
-        'Let us shrink that mountain into three clear steps:\n1. Define the "bare-minimum first draft" (just 20 minutes of rough outline).\n2. Gather only the 2 resources you need right now — close extra tabs.\n3. Run one 25-minute Focus Timer session with zero perfectionism.\nWhat is the specific project or topic you want to slice into Step 1?',
-    },
-    {
-      keywords: ['procrastinat', 'start', 'stuck', 'lazy', 'focus', 'distract'],
-      reply:
-        'Procrastination is rarely laziness — it is usually friction or unclear next steps. Try the "5-minute permission rule": tell yourself you only need to open the file and work for 5 minutes, and you are allowed to stop after. Usually starting removes 80% of the resistance. What tiny 5-minute action could you take right now?',
-    },
-    {
-      keywords: ['plan', 'block', 'schedule', 'time', 'today', 'low'],
-      reply:
-        'For a balanced 2-hour block: spend 50 minutes on your single highest-leverage task, take a 10-minute screen-free stretch/water break (you can use Take a Break!), then spend 45 minutes finishing or reviewing, leaving 15 minutes for wrap-up notes. What is your #1 priority for this block?',
-    },
-  ],
-};
-
-const FALLBACK_REPLIES = {
-  emotional:
-    'I hear you. Thank you for bringing that here. Sometimes simply naming what is going on takes a bit of pressure off. Would you like to explore what triggered this feeling today, or would a brief grounding pause help first?',
-  guidance:
-    'That is a meaningful question to sit with. When we zoom out slightly, separating what is in your control today from what is outside it often creates breathing room. What outcome would feel like a quiet win for you this week?',
-  productivity:
-    'Got it — let us keep this practical and calm. If you pick just one concrete action that takes under 20 minutes and moves things forward by 10%, what would that be? We can pair it with a 25-minute Focus Timer session whenever you are ready.',
-};
-
-function generateMockReply(message, modeId) {
-  const lower = message.toLowerCase();
-  const pool = MOCK_RESPONSES[modeId] || MOCK_RESPONSES.guidance;
-
-  const matched = pool.find((entry) =>
-    entry.keywords.some((kw) => lower.includes(kw))
-  );
-
-  if (matched) return matched.reply;
-  return FALLBACK_REPLIES[modeId] || FALLBACK_REPLIES.guidance;
+function formatHttpErrorMessage(status, serverMessage) {
+  if (status === 400) {
+    return serverMessage || 'Invalid request. Please check your message and try again.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Your session has expired or is unauthorized. Please sign in again.';
+  }
+  if (status === 413) {
+    return 'Your request is too large. Try shortening your message and sending again.';
+  }
+  if (status === 429) {
+    return (
+      serverMessage ||
+      'AI Companion is receiving too many requests right now. Please wait a moment and try again.'
+    );
+  }
+  if (status === 503) {
+    return (
+      serverMessage ||
+      'AI Companion is currently unavailable on the server. Please try again later.'
+    );
+  }
+  if (status === 502 || status === 500) {
+    return (
+      serverMessage ||
+      'The AI Companion provider encountered a temporary error. Please try again.'
+    );
+  }
+  if (status === 504) {
+    return 'The AI Companion took too long to respond. Please try again.';
+  }
+  return serverMessage || `Unable to reach AI Companion (HTTP ${status}).`;
 }
 
-/**
- * Future Backend API adapter placeholder.
- * Kept cleanly separated so replacing mock AI only requires switching AI_SERVICE_CONFIG.USE_MOCK_AI.
- */
-async function fetchBackendCompanionReply({ message, mode, history, signal }) {
-  const response = await fetch(AI_SERVICE_CONFIG.API_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, mode, history }),
-    signal,
-  });
+function sanitizeHistoryPayload(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .slice(-MAX_HISTORY_SEND)
+    .map((item) => ({
+      sender: item?.sender === 'ai' ? 'ai' : 'user',
+      text: (item?.text ?? item?.content ?? '')
+        .trim()
+        .slice(0, MAX_HISTORY_ITEM_CHARS),
+    }))
+    .filter((item) => item.text.length > 0);
+}
 
-  if (!response.ok) {
-    throw new Error(`Companion API error (${response.status})`);
+function sanitizeContextPreferences(rawPrefs) {
+  if (!rawPrefs || typeof rawPrefs !== 'object' || rawPrefs.enabled !== true) {
+    return {
+      enabled: false,
+      categories: {
+        tasks: false,
+        goals: false,
+        moods: false,
+        reflections: false,
+        journal: false,
+      },
+    };
   }
 
-  const data = await response.json();
+  const cats = rawPrefs.categories || {};
   return {
-    text: data.reply,
-    isMock: false,
-    provider: 'backend-api',
+    enabled: true,
+    categories: {
+      tasks: cats.tasks === true,
+      goals: cats.goals === true,
+      moods: cats.moods === true,
+      reflections: cats.reflections === true,
+      journal: cats.journal === true,
+    },
   };
 }
 
 /**
  * Public entry point used by both Dashboard AIAssistantCard and the AI Companion page.
  */
-export async function sendCompanionMessage({ message, mode = 'guidance', history = [], signal }) {
-  if (!AI_SERVICE_CONFIG.USE_MOCK_AI) {
-    return fetchBackendCompanionReply({ message, mode, history, signal });
+export async function sendCompanionMessage({
+  message,
+  mode = 'guidance',
+  history = [],
+  contextPreferences = null,
+  accessToken,
+  signal,
+}) {
+  const trimmedMessage = (message || '').trim();
+  if (!trimmedMessage) {
+    throw new Error('Please enter a message before sending.');
   }
 
-  // Simulated response latency for realistic typing indicator UX
-  await new Promise((resolve, reject) => {
-    const timeoutId = setTimeout(resolve, 650);
-    if (signal) {
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(timeoutId);
-          reject(new DOMException('Aborted', 'AbortError'));
-        },
-        { once: true }
-      );
-    }
-  });
+  if (trimmedMessage.length > MAX_HISTORY_ITEM_CHARS) {
+    throw new Error(
+      `Message is too long (maximum ${MAX_HISTORY_ITEM_CHARS} characters).`
+    );
+  }
 
-  return {
-    text: generateMockReply(message, mode),
-    isMock: true,
-    provider: 'mock-local-responses',
+  if (!accessToken) {
+    const authErr = new Error(
+      'Your session has expired or is missing. Please sign in again.'
+    );
+    authErr.status = 401;
+    throw authErr;
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, AI_REQUEST_TIMEOUT_MS);
+
+  const handleExternalAbort = () => {
+    controller.abort();
   };
+
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timeoutId);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', handleExternalAbort, { once: true });
+  }
+
+  try {
+    const response = await fetch(AI_SERVICE_CONFIG.API_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        message: trimmedMessage,
+        mode,
+        history: sanitizeHistoryPayload(history),
+        contextPreferences: sanitizeContextPreferences(contextPreferences),
+      }),
+      signal: controller.signal,
+    });
+
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      const err = new Error(
+        formatHttpErrorMessage(response.status, payload?.error)
+      );
+      err.status = response.status;
+      throw err;
+    }
+
+    const replyText = (payload?.reply || '').trim();
+    if (!replyText) {
+      const emptyErr = new Error(
+        'AI Companion returned an empty response. Please try again.'
+      );
+      emptyErr.status = 502;
+      throw emptyErr;
+    }
+
+    return {
+      text: replyText,
+      mode: payload?.mode || mode,
+      isMock: false,
+      provider: payload?.provider || 'gemini',
+      contextUsed: Array.isArray(payload?.contextUsed) ? payload.contextUsed : [],
+    };
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error(
+        'The AI Companion took too long to respond. Please try again.',
+        { cause: err }
+      );
+      timeoutErr.status = 504;
+      throw timeoutErr;
+    }
+
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
+
+    if (err?.status) {
+      throw err;
+    }
+
+    throw new Error(
+      'Network error: Could not connect to the PGA AI server. Please check that the backend is running.',
+      { cause: err }
+    );
+  } finally {
+    clearTimeout(timeoutId);
+    if (signal) {
+      signal.removeEventListener('abort', handleExternalAbort);
+    }
+  }
 }

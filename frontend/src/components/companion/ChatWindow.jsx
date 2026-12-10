@@ -46,7 +46,7 @@ export function ChatWindow({
               <span className="w-1.5 h-1.5 rounded-full bg-[#C8A8E9] animate-bounce" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#E3AADD] animate-bounce [animation-delay:0.15s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-[#C3C7F4] animate-bounce [animation-delay:0.3s]" />
-              <span className="ml-1">Preparing demo response...</span>
+              <span className="ml-1">Thinking...</span>
             </div>
           </div>
         )}

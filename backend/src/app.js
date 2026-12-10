@@ -12,7 +12,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/', (_req, res) => {
   res.json({

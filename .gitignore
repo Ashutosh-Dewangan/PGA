@@ -8,3 +8,8 @@ node_modules/
 
 # Build output
 dist/
+
+# Playwright artifacts & auth state
+playwright-report/
+test-results/
+e2e/.auth/

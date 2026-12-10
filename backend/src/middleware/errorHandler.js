@@ -1,5 +1,3 @@
-import { env } from '../config/env.js';
-
 export function notFoundHandler(req, res) {
   res.status(404).json({
     error: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -7,14 +5,25 @@ export function notFoundHandler(req, res) {
 }
 
 export function errorHandler(err, _req, res, _next) {
-  const statusCode = err.statusCode || 500;
-  const payload = {
-    error: err.message || 'Internal server error',
-  };
-
-  if (env.nodeEnv === 'development' && statusCode >= 500) {
-    payload.stack = err.stack;
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({
+      error: 'Request payload is too large.',
+    });
   }
 
-  res.status(statusCode).json(payload);
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      error: 'Invalid JSON request body.',
+    });
+  }
+
+  const statusCode = err?.statusCode || 500;
+  const safeMessage =
+    statusCode >= 500 && !err?.statusCode
+      ? 'Internal server error.'
+      : err?.message || 'Internal server error.';
+
+  return res.status(statusCode).json({
+    error: safeMessage,
+  });
 }

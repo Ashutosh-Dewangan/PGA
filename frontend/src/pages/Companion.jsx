@@ -1,13 +1,39 @@
-import { useState } from 'react';
-import { Info, History, X, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
-import { useAppData } from '../hooks/useAppContexts';
+import { useState, useRef } from 'react';
+import {
+  Info,
+  History,
+  X,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
+  ShieldCheck,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { useAppData, useAuth } from '../hooks/useAppContexts';
 import { sendCompanionMessage } from '../services/aiService';
 import ModeSelector from '../components/companion/ModeSelector';
 import ChatHistory from '../components/companion/ChatHistory';
 import ChatWindow from '../components/companion/ChatWindow';
 import Button from '../components/common/Button';
 
+const CONTEXT_CATEGORY_OPTIONS = [
+  { key: 'tasks', label: 'Tasks', modes: ['productivity', 'guidance'] },
+  { key: 'goals', label: 'Goals', modes: ['productivity', 'guidance'] },
+  { key: 'moods', label: 'Mood Logs (Opt-in)', modes: ['emotional'] },
+  { key: 'reflections', label: 'Reflections (Opt-in)', modes: ['emotional'] },
+  { key: 'journal', label: 'Private Journal (Opt-in)', modes: ['emotional'] },
+];
+
+const CATEGORY_LABELS = {
+  tasks: 'Tasks',
+  goals: 'Goals',
+  moods: 'Moods',
+  reflections: 'Reflections',
+  journal: 'Journal',
+};
+
 function Companion() {
+  const { accessToken } = useAuth();
   const {
     conversations,
     conversationsLoading,
@@ -17,6 +43,9 @@ function Companion() {
     updateConversation,
     deleteConversation,
     appendChatMessage,
+    companionContextPrefs,
+    toggleCompanionContextEnabled,
+    toggleCompanionContextCategory,
   } = useAppData();
 
   const [selectedId, setSelectedId] = useState(null);
@@ -24,13 +53,26 @@ function Companion() {
   const [isTyping, setIsTyping] = useState(false);
   const [localError, setLocalError] = useState('');
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [contextPanelOpen, setContextPanelOpen] = useState(false);
+  const [lastContextUsed, setLastContextUsed] = useState([]);
+  const sendingRef = useRef(false);
 
   const activeConversation =
     conversations.find((c) => c.id === selectedId) || conversations[0] || null;
   const activeMode = activeConversation?.mode || draftMode;
 
+  const activeEligibleCategories = companionContextPrefs.enabled
+    ? CONTEXT_CATEGORY_OPTIONS.filter(
+        (opt) =>
+          companionContextPrefs.categories?.[opt.key] &&
+          opt.modes.includes(activeMode)
+      ).map((opt) => CATEGORY_LABELS[opt.key])
+    : [];
+
   const handleNewConversation = async () => {
+    if (sendingRef.current) return;
     setLocalError('');
+    setLastContextUsed([]);
     const res = await createConversation({
       title: 'New Conversation',
       mode: activeMode,
@@ -46,6 +88,7 @@ function Companion() {
   };
 
   const handleDeleteConversation = async (id) => {
+    if (sendingRef.current) return;
     setLocalError('');
     const res = await deleteConversation(id);
     if (!res?.ok) {
@@ -54,6 +97,7 @@ function Companion() {
     }
     if (selectedId === id) {
       setSelectedId(null);
+      setLastContextUsed([]);
     }
   };
 
@@ -70,62 +114,72 @@ function Companion() {
   };
 
   const handleSendMessage = async (text) => {
-    if (isTyping) return;
+    if (isTyping || sendingRef.current) return;
+    sendingRef.current = true;
     setLocalError('');
 
     let targetConv = activeConversation;
     const currentMode = targetConv?.mode || draftMode;
 
-    if (!targetConv) {
-      const createdRes = await createConversation({
-        title: text.slice(0, 36),
-        mode: currentMode,
+    try {
+      if (!targetConv) {
+        const createdRes = await createConversation({
+          title: text.slice(0, 36),
+          mode: currentMode,
+        });
+        if (!createdRes?.ok) {
+          setLocalError(createdRes?.error || 'Could not start conversation.');
+          return;
+        }
+        targetConv = createdRes.data;
+        setSelectedId(targetConv.id);
+      } else if (
+        targetConv.title === 'New Conversation' ||
+        targetConv.title === 'Morning Check-in & Clarity'
+      ) {
+        await updateConversation(targetConv.id, { title: text.slice(0, 36) });
+      }
+
+      const priorHistory = targetConv.messages || [];
+
+      const userMsgRes = await appendChatMessage(targetConv.id, {
+        sender: 'user',
+        text,
+        isMock: false,
       });
-      if (!createdRes?.ok) {
-        setLocalError(createdRes?.error || 'Could not start conversation.');
+      if (!userMsgRes?.ok) {
+        setLocalError(userMsgRes?.error || 'Could not send message.');
         return;
       }
-      targetConv = createdRes.data;
-      setSelectedId(targetConv.id);
-    } else if (
-      targetConv.title === 'New Conversation' ||
-      targetConv.title === 'Morning Check-in & Clarity'
-    ) {
-      await updateConversation(targetConv.id, { title: text.slice(0, 36) });
-    }
 
-    const userMsgRes = await appendChatMessage(targetConv.id, {
-      sender: 'user',
-      text,
-      isMock: false,
-    });
-    if (!userMsgRes?.ok) {
-      setLocalError(userMsgRes?.error || 'Could not send message.');
-      return;
-    }
-
-    const updatedHistory = [...(targetConv.messages || []), userMsgRes.data];
-
-    setIsTyping(true);
-    try {
+      setIsTyping(true);
       const response = await sendCompanionMessage({
         message: text,
         mode: currentMode,
-        history: updatedHistory,
+        history: priorHistory,
+        contextPreferences: companionContextPrefs,
+        accessToken,
       });
+
+      setLastContextUsed(
+        Array.isArray(response.contextUsed) ? response.contextUsed : []
+      );
 
       const aiMsgRes = await appendChatMessage(targetConv.id, {
         sender: 'ai',
         text: response.text,
-        isMock: Boolean(response.isMock),
+        isMock: false,
       });
       if (!aiMsgRes?.ok) {
         setLocalError(aiMsgRes?.error || 'Could not save companion reply.');
       }
-    } catch {
-      setLocalError('Unable to generate companion reply right now.');
+    } catch (err) {
+      setLocalError(
+        err?.message || 'Unable to generate companion reply right now.'
+      );
     } finally {
       setIsTyping(false);
+      sendingRef.current = false;
     }
   };
 
@@ -133,22 +187,110 @@ function Companion() {
 
   return (
     <div className="space-y-4">
-      {/* Prototype Mock AI Notice */}
-      <div className="rounded-2xl px-4 py-2.5 bg-white/75 dark:bg-[#30273D]/90 border border-[#C8A8E9]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-[#5E4B70] dark:text-[#E6D6F3]">
-          <Info size={15} className="text-[#76569A] dark:text-[#E3AADD] shrink-0" />
-          <span>
-            <strong>Prototype Mock Companion:</strong> Responses are currently generated from local contextual templates (<code>aiService.js</code>) and saved to your Supabase account.
-          </span>
+      {/* AI Companion Notice & Personal Context Controls */}
+      <div className="rounded-2xl px-4 py-2.5 bg-white/75 dark:bg-[#30273D]/90 border border-[#C8A8E9]/30 space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[#5E4B70] dark:text-[#E6D6F3]">
+            <Info size={15} className="text-[#76569A] dark:text-[#E3AADD] shrink-0" />
+            <span>
+              <strong>PGA AI Companion:</strong> Guided personal support powered by Gemini and saved privately to your Supabase account.
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setContextPanelOpen((o) => !o)}
+              aria-expanded={contextPanelOpen}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold border transition ${
+                companionContextPrefs.enabled
+                  ? 'bg-gradient-to-r from-[#C8A8E9]/60 to-[#E3AADD]/60 border-[#C8A8E9] text-[#3A274B] dark:text-[#F4E7F8]'
+                  : 'bg-[#F4E7F8]/80 dark:bg-[#201B2B] border-[#C8A8E9]/25 text-[#5E4B70] dark:text-[#C3B3CD]'
+              }`}
+            >
+              <SlidersHorizontal size={13} />
+              <span>
+                Personal Context:{' '}
+                {companionContextPrefs.enabled
+                  ? activeEligibleCategories.length > 0
+                    ? activeEligibleCategories.join(', ')
+                    : 'On (none for mode)'
+                  : 'Off'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileHistoryOpen((o) => !o)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4E7F8] dark:bg-[#3A2F4B] font-bold text-[#483957] dark:text-[#F4E7F8]"
+            >
+              <History size={14} /> History ({conversations.length})
+            </button>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileHistoryOpen((o) => !o)}
-          className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4E7F8] dark:bg-[#3A2F4B] font-bold text-[#483957] dark:text-[#F4E7F8]"
-        >
-          <History size={14} /> History ({conversations.length})
-        </button>
+        {contextPanelOpen && (
+          <div className="pt-2.5 border-t border-[#C8A8E9]/25 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-[#483957] dark:text-[#F4E7F8]">
+                <input
+                  type="checkbox"
+                  checked={companionContextPrefs.enabled}
+                  onChange={toggleCompanionContextEnabled}
+                  className="accent-[#C8A8E9] w-4 h-4 rounded"
+                />
+                <span>Allow Companion to reference selected PGA personal data</span>
+              </label>
+
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#7D6C8C] dark:text-[#C3B3CD]">
+                <ShieldCheck size={13} className="text-[#76569A] dark:text-[#E3AADD]" />
+                Disabled by default · RLS-scoped · Mode-selective
+              </span>
+            </div>
+
+            {companionContextPrefs.enabled && (
+              <div className="flex flex-wrap gap-2">
+                {CONTEXT_CATEGORY_OPTIONS.map((opt) => {
+                  const checked = Boolean(companionContextPrefs.categories?.[opt.key]);
+                  const appliesToMode = opt.modes.includes(activeMode);
+                  return (
+                    <label
+                      key={opt.key}
+                      title={
+                        appliesToMode
+                          ? `Used in ${activeMode} mode when enabled`
+                          : 'Used in Emotional Support / Personal Guidance / Productivity modes selectively'
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition ${
+                        checked
+                          ? 'bg-[#F4E7F8] dark:bg-[#3A2F4B] border-[#C8A8E9] text-[#483957] dark:text-[#F4E7F8]'
+                          : 'bg-white/60 dark:bg-[#201B2B]/60 border-[#C8A8E9]/25 text-[#6E5C7E] dark:text-[#C3B3CD]'
+                      } ${!appliesToMode ? 'opacity-65' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleCompanionContextCategory(opt.key)}
+                        className="accent-[#C8A8E9] w-3.5 h-3.5 rounded"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {lastContextUsed.length > 0 && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[#6B4894] dark:text-[#E3AADD] font-semibold">
+            <ShieldCheck size={13} />
+            <span>
+              Last response used PGA context:{' '}
+              {lastContextUsed.map((k) => CATEGORY_LABELS[k] || k).join(', ')}
+            </span>
+          </div>
+        )}
       </div>
 
       {displayError && (
@@ -180,7 +322,11 @@ function Companion() {
           <ChatHistory
             conversations={conversations}
             activeId={activeConversation?.id}
-            onSelect={(id) => setSelectedId(id)}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setLocalError('');
+              setLastContextUsed([]);
+            }}
             onNewChat={handleNewConversation}
             onDelete={handleDeleteConversation}
           />
@@ -210,6 +356,8 @@ function Companion() {
                   activeId={activeConversation?.id}
                   onSelect={(id) => {
                     setSelectedId(id);
+                    setLocalError('');
+                    setLastContextUsed([]);
                     setMobileHistoryOpen(false);
                   }}
                   onNewChat={handleNewConversation}

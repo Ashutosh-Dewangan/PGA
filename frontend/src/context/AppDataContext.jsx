@@ -2,7 +2,12 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppDataContext } from './contexts';
 import { useAuth } from '../hooks/useAppContexts';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { STORAGE_KEYS, clearAllPGAData } from '../utils/storage';
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage,
+  clearAllPGAData,
+} from '../utils/storage';
 import { INITIAL_NOTIFICATIONS } from '../data/seedData';
 import { getTodayISO } from '../utils/dateUtils';
 import {
@@ -60,6 +65,35 @@ const DEFAULT_ACTIVITY = {
   breathingSessions: 3,
   groundingSessions: 2,
 };
+
+const DEFAULT_COMPANION_CONTEXT_PREFS = {
+  enabled: false,
+  categories: {
+    tasks: false,
+    goals: false,
+    moods: false,
+    reflections: false,
+    journal: false,
+  },
+};
+
+function normalizeCompanionContextPrefs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return DEFAULT_COMPANION_CONTEXT_PREFS;
+  }
+  const cats =
+    raw.categories && typeof raw.categories === 'object' ? raw.categories : {};
+  return {
+    enabled: raw.enabled === true,
+    categories: {
+      tasks: cats.tasks === true,
+      goals: cats.goals === true,
+      moods: cats.moods === true,
+      reflections: cats.reflections === true,
+      journal: cats.journal === true,
+    },
+  };
+}
 
 export function AppDataProvider({ children }) {
   const { user } = useAuth();
@@ -138,6 +172,9 @@ export function AppDataProvider({ children }) {
     STORAGE_KEYS.SETTINGS,
     DEFAULT_SETTINGS
   );
+
+  // User-isolated AI personal context preferences (STRICTLY DISABLED BY DEFAULT)
+  const [contextPrefsByOwner, setContextPrefsByOwner] = useState({});
 
   // Load all Supabase-backed user data whenever authenticated user changes
   useEffect(() => {
@@ -275,6 +312,54 @@ export function AppDataProvider({ children }) {
   );
   const learningError =
     userId && learningCloudState.ownerId === userId ? learningCloudState.error : '';
+
+  const companionContextPrefs = useMemo(() => {
+    if (!userId) return DEFAULT_COMPANION_CONTEXT_PREFS;
+    if (contextPrefsByOwner[userId]) return contextPrefsByOwner[userId];
+    const stored = readStorage(`pga_companion_context_${userId}`, null);
+    return normalizeCompanionContextPrefs(stored);
+  }, [userId, contextPrefsByOwner]);
+
+  const toggleCompanionContextEnabled = useCallback(() => {
+    if (!userId) return;
+    setContextPrefsByOwner((prev) => {
+      const current =
+        prev[userId] ||
+        normalizeCompanionContextPrefs(
+          readStorage(`pga_companion_context_${userId}`, null)
+        );
+      const next = {
+        ...current,
+        enabled: !current.enabled,
+      };
+      writeStorage(`pga_companion_context_${userId}`, next);
+      return { ...prev, [userId]: next };
+    });
+  }, [userId]);
+
+  const toggleCompanionContextCategory = useCallback(
+    (categoryKey) => {
+      if (!userId) return;
+      if (!(categoryKey in DEFAULT_COMPANION_CONTEXT_PREFS.categories)) return;
+      setContextPrefsByOwner((prev) => {
+        const current =
+          prev[userId] ||
+          normalizeCompanionContextPrefs(
+            readStorage(`pga_companion_context_${userId}`, null)
+          );
+        const next = {
+          ...current,
+          categories: {
+            ...current.categories,
+            [categoryKey]: !current.categories[categoryKey],
+          },
+        };
+        writeStorage(`pga_companion_context_${userId}`, next);
+        return { ...prev, [userId]: next };
+      });
+    },
+    [userId]
+  );
 
   // -------------------------------------------------------------------------
   // Generic refresh helper for array modules
@@ -1007,6 +1092,9 @@ export function AppDataProvider({ children }) {
       refreshLearning,
       toggleBookmark,
       toggleArticleCompleted,
+      companionContextPrefs,
+      toggleCompanionContextEnabled,
+      toggleCompanionContextCategory,
       activityLog,
       recordActivity,
       settings,
@@ -1072,6 +1160,9 @@ export function AppDataProvider({ children }) {
       refreshLearning,
       toggleBookmark,
       toggleArticleCompleted,
+      companionContextPrefs,
+      toggleCompanionContextEnabled,
+      toggleCompanionContextCategory,
       activityLog,
       recordActivity,
       settings,
