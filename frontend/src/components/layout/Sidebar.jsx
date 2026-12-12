@@ -1,6 +1,7 @@
-import { Sparkles, LogOut, ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { LogOut, ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { PRIMARY_NAV_ITEMS, BOTTOM_NAV_ITEMS } from './navItems';
 import { useRouter, useAuth } from '../../hooks/useAppContexts';
+import BrandLogo from '../common/BrandLogo';
 
 export function Sidebar({
   expanded = false,
@@ -66,9 +67,10 @@ export function Sidebar({
             onClick={() => handleNav('/dashboard')}
             className="flex items-center gap-2.5 text-white bg-transparent border-0 p-1 rounded-xl hover:bg-white/15 transition"
             title="PGA (PGuidesA)"
+            aria-label="PGA (PGuidesA)"
           >
-            <div className="w-8 h-8 rounded-xl bg-white/25 flex items-center justify-center shrink-0">
-              <Sparkles size={19} />
+            <div className="w-9 h-9 rounded-xl bg-white/85 dark:bg-[#2B2338]/90 p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+              <BrandLogo variant="icon" decorative className="w-full h-full" />
             </div>
             {expanded && (
               <div className="text-left leading-tight">
@@ -133,8 +135,8 @@ export function Sidebar({
           <aside className="relative z-10 w-[260px] max-w-[82vw] h-full bg-gradient-to-b from-[#C3C7F4] via-[#C8A8E9] to-[#E3AADD] dark:from-[#372D4B] dark:to-[#4B3863] p-4 flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-6 pb-3 border-b border-white/30">
               <div className="flex items-center gap-2.5 text-white">
-                <div className="w-9 h-9 rounded-xl bg-white/25 flex items-center justify-center">
-                  <Sparkles size={20} />
+                <div className="w-9 h-9 rounded-xl bg-white/85 dark:bg-[#2B2338]/90 p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+                  <BrandLogo variant="icon" decorative className="w-full h-full" />
                 </div>
                 <div>
                   <div className="text-sm font-extrabold">PGA</div>

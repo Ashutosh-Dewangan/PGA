@@ -1,10 +1,10 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { Sparkles } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { RouterProvider } from './context/RouterContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { useAuth, useRouter, useTheme } from './hooks/useAppContexts';
+import BrandLogo from './components/common/BrandLogo';
 
 const MainLayout = lazy(() => import('./components/layout/MainLayout'));
 
@@ -67,8 +67,8 @@ function AuthLoadingScreen() {
       } min-h-screen flex items-center justify-center p-6`}
     >
       <div className="rounded-3xl bg-white/85 dark:bg-[#2B2338]/95 border border-white/80 dark:border-[#C8A8E9]/20 shadow-[0_12px_32px_rgba(91,65,112,0.1)] px-8 py-7 flex flex-col items-center gap-3 backdrop-blur-md">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#C3C7F4] to-[#C8A8E9] text-white flex items-center justify-center animate-pulse">
-          <Sparkles size={21} />
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#F4E7F8] to-[#F2DDDC] dark:bg-[#201B2B]/90 dark:from-[#362B47] dark:to-[#2B2338] flex items-center justify-center p-2.5 shadow-xs animate-pulse">
+          <BrandLogo variant="icon" decorative className="w-full h-full" />
         </div>
         <div className="text-sm font-extrabold tracking-tight">
           Restoring your PGA space...
@@ -85,7 +85,7 @@ function PageLoadingFallback() {
       aria-live="polite"
       className="rounded-2xl bg-white/75 dark:bg-[#30273D]/90 border border-[#C8A8E9]/25 p-8 flex items-center justify-center gap-3 text-xs font-bold text-[#6E5C7E] dark:text-[#C3B3CD] min-h-[260px]"
     >
-      <Sparkles size={16} className="animate-pulse text-[#76569A] dark:text-[#E3AADD]" />
+      <BrandLogo variant="icon" decorative className="w-5 h-5 animate-pulse" />
       <span>Loading view...</span>
     </div>
   );

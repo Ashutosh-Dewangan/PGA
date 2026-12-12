@@ -1,4 +1,5 @@
-import { Sparkles, HeartHandshake, Target, BookOpen, Coffee } from 'lucide-react';
+import { HeartHandshake, Target, BookOpen, Coffee } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 const HIGHLIGHTS = [
   {
@@ -35,7 +36,8 @@ export function AuthVisualPanel() {
 
       <div className="relative z-10">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 dark:bg-[#201B2B]/70 text-xs font-bold text-[#6B4894] dark:text-[#E3AADD] mb-6 shadow-xs">
-          <Sparkles size={14} /> PGA · PGuidesA Personal Guidance Platform
+          <BrandLogo variant="icon" decorative className="w-4 h-4 shrink-0" />
+          <span>PGA · PGuidesA Personal Guidance Platform</span>
         </div>
         <h2 className="text-3xl font-extrabold text-[#483957] dark:text-[#F4E7F8] leading-snug mb-3">
           A calmer way to guide your day, reflect, and grow.

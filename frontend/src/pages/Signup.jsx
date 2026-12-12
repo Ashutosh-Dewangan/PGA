@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Sparkles,
   User,
   Mail,
   Lock,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useRouter, useTheme } from '../hooks/useAppContexts';
 import AuthVisualPanel from '../components/common/AuthVisualPanel';
+import BrandLogo from '../components/common/BrandLogo';
 import GoogleAuthButton from '../components/common/GoogleAuthButton';
 import Button from '../components/common/Button';
 
@@ -125,18 +125,17 @@ export function Signup() {
         <div className="rounded-3xl bg-white/85 dark:bg-[#2B2338]/95 border border-white/80 dark:border-[#C8A8E9]/20 shadow-[0_12px_32px_rgba(91,65,112,0.1)] p-6 sm:p-10 flex flex-col justify-between backdrop-blur-md">
           <div>
             <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#C3C7F4] to-[#C8A8E9] text-white flex items-center justify-center shadow-sm">
-                  <Sparkles size={20} />
+              <div className="flex items-center gap-3.5">
+                <div className="dark:bg-[#FAF5F9] dark:px-2.5 dark:py-2 dark:rounded-2xl">
+                  <BrandLogo
+                    variant="full"
+                    alt="PGA (PGuidesA)"
+                    className="h-14 w-auto"
+                  />
                 </div>
-                <div>
-                  <span className="block text-base font-extrabold tracking-tight">
-                    PGA (PGuidesA)
-                  </span>
-                  <span className="block text-[11px] text-[#8E7E98] dark:text-[#C3B3CD]">
-                    Create Your Personal Space
-                  </span>
-                </div>
+                <span className="text-xs font-semibold text-[#7A698A] dark:text-[#C3B3CD] leading-snug max-w-[140px]">
+                  PGuidesA · Create Your Personal Space
+                </span>
               </div>
 
               <button

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useTheme, useAuth, useRouter, useAppData } from '../../hooks/useAppContexts';
 import { getTimeGreeting } from '../../utils/dateUtils';
+import BrandLogo from '../common/BrandLogo';
 
 const PAGE_META = {
   '/dashboard': {
@@ -141,6 +142,10 @@ const notifications = Array.isArray(notificationData)
         >
           <Menu size={20} />
         </button>
+
+        <div className="md:hidden mt-1 w-9 h-9 rounded-xl bg-white/85 dark:bg-[#30273D]/95 border border-[#C8A8E9]/30 p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+          <BrandLogo variant="icon" decorative className="w-full h-full" />
+        </div>
 
         <div>
           <span className="eyebrow block">{pageMeta.eyebrow}</span>
