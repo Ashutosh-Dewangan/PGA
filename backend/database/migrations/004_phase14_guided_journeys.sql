@@ -49,3 +49,8 @@ CREATE POLICY "user_journeys_update_own" ON public.user_journeys
 DROP POLICY IF EXISTS "user_journeys_delete_own" ON public.user_journeys;
 CREATE POLICY "user_journeys_delete_own" ON public.user_journeys
   FOR DELETE USING (auth.uid() = user_id);
+
+-- Explicit Role Grants (required for Supabase authenticated REST/PostgREST access)
+REVOKE ALL ON TABLE public.user_journeys FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.user_journeys TO authenticated;
+GRANT ALL ON TABLE public.user_journeys TO service_role;

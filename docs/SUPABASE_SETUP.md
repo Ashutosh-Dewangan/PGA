@@ -12,6 +12,19 @@
    - Adds `public.handle_new_user()` trigger on `auth.users` to auto-provision `profiles` and `user_preferences` rows on signup.
    - Enables Row Level Security (RLS) and `auth.uid()` policies on every table.
 3. Verify in **Table Editor** and **Authentication -> Policies** that RLS is active on all 11 tables.
+4. For Phases 12–14, run the incremental migrations in order inside **SQL Editor**:
+   - [`backend/database/migrations/002_phase12_daily_planner.sql`](../backend/database/migrations/002_phase12_daily_planner.sql)
+   - [`backend/database/migrations/003_phase13_weekly_insights.sql`](../backend/database/migrations/003_phase13_weekly_insights.sql)
+   - [`backend/database/migrations/004_phase14_guided_journeys.sql`](../backend/database/migrations/004_phase14_guided_journeys.sql)
+
+## 2B. Auth Redirect URLs (Localhost + Production Vercel)
+- In Supabase **Authentication -> URL Configuration**, keep **Site URL** pointing at your production Vercel URL (`https://your-app.vercel.app`) for production links.
+- Under **Redirect URLs**, explicitly allow **both** local development and production origins so local OAuth / verification / reset flows do not fall back to the production Site URL:
+  - `http://localhost:5173`
+  - `http://localhost:5173/**`
+  - `https://your-app.vercel.app`
+  - `https://your-app.vercel.app/**`
+- The frontend uses `window.location.origin` by default (overrideable via optional `VITE_AUTH_REDIRECT_URL`), so localhost stays on `http://localhost:5173` while Vercel stays on Vercel.
 
 ## 3. Environment Variables
 

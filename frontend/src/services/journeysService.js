@@ -136,6 +136,18 @@ export async function createUserJourneyEnrolment(userId, journeyId) {
         writeLocalJourneys(userId, next);
         return { enrolment: draft, storageMode: 'local' };
       }
+      if (String(error.code) === '23505') {
+        const { data: existingRow, error: fetchErr } = await supabase
+          .from('user_journeys')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('journey_id', journeyId)
+          .in('status', ['active', 'paused'])
+          .maybeSingle();
+        if (!fetchErr && existingRow) {
+          return { enrolment: mapJourneyFromDb(existingRow), storageMode: 'supabase' };
+        }
+      }
       throw error;
     }
 

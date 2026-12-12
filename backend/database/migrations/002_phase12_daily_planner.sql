@@ -135,3 +135,11 @@ CREATE POLICY "daily_plan_items_delete_own" ON public.daily_plan_items
       WHERE p.id = plan_id AND p.user_id = auth.uid()
     )
   );
+
+-- 6. Explicit Role Grants (required for Supabase authenticated REST/PostgREST access)
+REVOKE ALL ON TABLE public.daily_plans FROM anon;
+REVOKE ALL ON TABLE public.daily_plan_items FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.daily_plans TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.daily_plan_items TO authenticated;
+GRANT ALL ON TABLE public.daily_plans TO service_role;
+GRANT ALL ON TABLE public.daily_plan_items TO service_role;

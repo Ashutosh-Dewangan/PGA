@@ -7,6 +7,11 @@ import {
 
 const DEFAULT_API_BASE_URL = 'http://localhost:5000/api';
 const PLANNER_TIMEOUT_MS = 25000;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toNullableUuid(val) {
+  return typeof val === 'string' && UUID_REGEX.test(val.trim()) ? val.trim() : null;
+}
 
 function getPlannerEndpoint() {
   const base = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(
@@ -216,8 +221,8 @@ export async function saveDailyPlanForUser(userId, planInput) {
       const insertPayload = sortedItems.map((item, idx) => ({
         plan_id: planId,
         user_id: userId,
-        task_id: item.taskId || null,
-        goal_id: item.goalId || null,
+        task_id: toNullableUuid(item.taskId),
+        goal_id: toNullableUuid(item.goalId),
         title: String(item.title || '').trim().slice(0, 140),
         start_time: item.startTime,
         end_time: item.endTime,

@@ -29,6 +29,14 @@ function mapUserWithProfile(authUser, profile = null) {
   };
 }
 
+function getAuthRedirectOrigin() {
+  const configured = import.meta.env.VITE_AUTH_REDIRECT_URL;
+  if (typeof configured === 'string' && configured.trim()) {
+    return configured.trim().replace(/\/+$/, '');
+  }
+  return window.location.origin.replace(/\/+$/, '');
+}
+
 function formatAuthErrorMessage(error) {
   if (!error) return 'An unexpected authentication error occurred.';
   const msg = error.message || String(error);
@@ -246,7 +254,7 @@ export function AuthProvider({ children }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: window.location.origin,
+        redirectTo: getAuthRedirectOrigin(),
       },
     });
 
@@ -273,7 +281,7 @@ export function AuthProvider({ children }) {
           full_name: trimmedName,
           name: trimmedName,
         },
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${getAuthRedirectOrigin()}/login`,
       },
     });
 
@@ -312,7 +320,7 @@ export function AuthProvider({ children }) {
       type: 'signup',
       email: email.trim(),
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${getAuthRedirectOrigin()}/login`,
       },
     });
 
@@ -329,7 +337,7 @@ export function AuthProvider({ children }) {
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${getAuthRedirectOrigin()}/login`,
     });
 
     if (error) {

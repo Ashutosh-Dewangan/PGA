@@ -45,3 +45,8 @@ CREATE POLICY "weekly_insights_update_own" ON public.weekly_insights
 DROP POLICY IF EXISTS "weekly_insights_delete_own" ON public.weekly_insights;
 CREATE POLICY "weekly_insights_delete_own" ON public.weekly_insights
   FOR DELETE USING (auth.uid() = user_id);
+
+-- Explicit Role Grants (required for Supabase authenticated REST/PostgREST access)
+REVOKE ALL ON TABLE public.weekly_insights FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.weekly_insights TO authenticated;
+GRANT ALL ON TABLE public.weekly_insights TO service_role;
