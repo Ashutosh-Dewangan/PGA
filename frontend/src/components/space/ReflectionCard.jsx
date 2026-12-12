@@ -98,7 +98,7 @@ export function ReflectionCard() {
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#76569A] dark:text-[#E3AADD]">
                 Today · {formatDate(todayISO)}
               </span>
-              <h3 className="text-lg font-extrabold m-0">Daily Reflection Prompts</h3>
+              <h2 className="text-lg font-extrabold m-0">Daily Reflection Prompts</h2>
             </div>
             {savedBanner && (
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/85 dark:bg-[#201B2B] text-xs font-bold text-[#4C7A57] dark:text-[#A8E6BA]">
@@ -193,7 +193,7 @@ export function ReflectionCard() {
         </Card>
 
         <Card>
-          <h3 className="text-sm font-extrabold mb-3">Past Reflections</h3>
+          <h2 className="text-sm font-extrabold mb-3">Past Reflections</h2>
           {reflectionsLoading && reflections.length === 0 ? (
             <div className="py-8 text-center">
               <Loader2

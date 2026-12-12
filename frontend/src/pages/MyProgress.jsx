@@ -205,9 +205,9 @@ function MyProgress() {
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
         <Card gradient>
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+            <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
               <Smile size={18} /> Daily Mood Check-in
-            </h3>
+            </h2>
             {checkinSaved && (
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/85 dark:bg-[#201B2B] text-[#4C7A57] dark:text-[#A8E6BA]">
                 Logged!
@@ -269,9 +269,9 @@ function MyProgress() {
         </Card>
 
         <Card>
-          <h3 className="text-base font-extrabold flex items-center gap-2 mb-3">
+          <h2 className="text-base font-extrabold flex items-center gap-2 mb-3">
             <Activity size={18} /> Activity Overview
-          </h3>
+          </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
             {activityOverview.map((item) => (
               <div key={item.label} className={`${item.bg} rounded-xl p-3`}>
@@ -287,9 +287,9 @@ function MyProgress() {
 
       {/* Filter Bar */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h3 className="text-base font-extrabold m-0 flex items-center gap-2">
+        <h2 className="text-base font-extrabold m-0 flex items-center gap-2">
           <TrendingUp size={18} /> Visual Analytics
-        </h3>
+        </h2>
         <div className="inline-flex gap-1.5 p-1 rounded-xl bg-white/80 dark:bg-[#30273D] border border-[#C8A8E9]/25">
           {[
             { id: 'weekly', label: 'Weekly (7 Days)' },
@@ -315,9 +315,9 @@ function MyProgress() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Mood Trend */}
         <Card className="lg:col-span-2">
-          <h4 className="text-sm font-extrabold mb-3">
+          <h3 className="text-sm font-extrabold mb-3">
             {timeframe === 'weekly' ? 'Weekly' : 'Monthly'} Mood Check-in Trend (Score 0–100)
-          </h4>
+          </h3>
           {trendSeries.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-[#8E7E98] text-center">
               No mood check-ins recorded in this timeframe yet. Use the check-in card above to start!
@@ -356,7 +356,7 @@ function MyProgress() {
 
         {/* Mood Distribution */}
         <Card>
-          <h4 className="text-sm font-extrabold mb-3">Mood Distribution</h4>
+          <h3 className="text-sm font-extrabold mb-3">Mood Distribution</h3>
           {distributionSeries.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-[#8E7E98] text-center">
               Log mood check-ins to see your breakdown.
@@ -404,9 +404,9 @@ function MyProgress() {
       {/* Goal Completion Trends + Mood History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
-          <h4 className="text-sm font-extrabold mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-extrabold mb-3 flex items-center gap-2">
             <Target size={16} /> Goal Completion by Category (%)
-          </h4>
+          </h3>
           {goalTrendSeries.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-[#8E7E98] text-center">
               Add goals in My Goals to visualize category progress here.
@@ -427,7 +427,7 @@ function MyProgress() {
         </Card>
 
         <Card>
-          <h4 className="text-sm font-extrabold mb-3">Mood History ({moodEntries.length})</h4>
+          <h3 className="text-sm font-extrabold mb-3">Mood History ({moodEntries.length})</h3>
           {moodsLoading && moodEntries.length === 0 ? (
             <div className="h-56 flex flex-col items-center justify-center gap-2 text-xs text-[#8E7E98]">
               <Loader2 size={20} className="animate-spin text-[#76569A] dark:text-[#E3AADD]" />

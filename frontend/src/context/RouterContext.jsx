@@ -4,10 +4,13 @@ import { RouterContext } from './contexts';
 const VALID_ROUTES = new Set([
   '/',
   '/dashboard',
+  '/planner',
   '/companion',
   '/space',
   '/goals',
   '/progress',
+  '/insights',
+  '/journeys',
   '/learn',
   '/break',
   '/support',

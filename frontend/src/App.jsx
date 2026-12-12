@@ -1,34 +1,58 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { RouterProvider } from './context/RouterContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { useAuth, useRouter, useTheme } from './hooks/useAppContexts';
-import MainLayout from './components/layout/MainLayout';
 
-import Dashboard from './pages/Dashboard';
-import Companion from './pages/Companion';
-import MySpace from './pages/MySpace';
-import MyGoals from './pages/MyGoals';
-import MyProgress from './pages/MyProgress';
-import LearnGrow from './pages/LearnGrow';
-import TakeBreak from './pages/TakeBreak';
-import FindSupport from './pages/FindSupport';
-import Settings from './pages/Settings';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
+const MainLayout = lazy(() => import('./components/layout/MainLayout'));
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const DailyPlanner = lazy(() => import('./pages/DailyPlanner'));
+const Companion = lazy(() => import('./pages/Companion'));
+const MySpace = lazy(() => import('./pages/MySpace'));
+const MyGoals = lazy(() => import('./pages/MyGoals'));
+const MyProgress = lazy(() => import('./pages/MyProgress'));
+const WeeklyInsights = lazy(() => import('./pages/WeeklyInsights'));
+const GuidedJourneys = lazy(() => import('./pages/GuidedJourneys'));
+const LearnGrow = lazy(() => import('./pages/LearnGrow'));
+const TakeBreak = lazy(() => import('./pages/TakeBreak'));
+const FindSupport = lazy(() => import('./pages/FindSupport'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
 
 const PAGE_COMPONENTS = {
   '/dashboard': Dashboard,
+  '/planner': DailyPlanner,
   '/companion': Companion,
   '/space': MySpace,
   '/goals': MyGoals,
   '/progress': MyProgress,
+  '/insights': WeeklyInsights,
+  '/journeys': GuidedJourneys,
   '/learn': LearnGrow,
   '/break': TakeBreak,
   '/support': FindSupport,
   '/settings': Settings,
+};
+
+const ROUTE_TITLES = {
+  '/login': 'Sign In — PGA (PGuidesA)',
+  '/signup': 'Create Account — PGA (PGuidesA)',
+  '/dashboard': 'Dashboard — PGA (PGuidesA)',
+  '/planner': 'Daily Planner — PGA (PGuidesA)',
+  '/companion': 'AI Companion — PGA (PGuidesA)',
+  '/space': 'My Space — PGA (PGuidesA)',
+  '/goals': 'My Goals — PGA (PGuidesA)',
+  '/progress': 'My Progress & Mood Analytics — PGA (PGuidesA)',
+  '/insights': 'Weekly Personal Insights — PGA (PGuidesA)',
+  '/journeys': 'Guided Personal Journeys — PGA (PGuidesA)',
+  '/learn': 'Learn & Grow — PGA (PGuidesA)',
+  '/break': 'Take a Break — PGA (PGuidesA)',
+  '/support': 'Find Support — PGA (PGuidesA)',
+  '/settings': 'Settings & Profile — PGA (PGuidesA)',
 };
 
 function AuthLoadingScreen() {
@@ -54,6 +78,19 @@ function AuthLoadingScreen() {
   );
 }
 
+function PageLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl bg-white/75 dark:bg-[#30273D]/90 border border-[#C8A8E9]/25 p-8 flex items-center justify-center gap-3 text-xs font-bold text-[#6E5C7E] dark:text-[#C3B3CD] min-h-[260px]"
+    >
+      <Sparkles size={16} className="animate-pulse text-[#76569A] dark:text-[#E3AADD]" />
+      <span>Loading view...</span>
+    </div>
+  );
+}
+
 function AppRoutes() {
   const { isAuthenticated, authLoading, isPasswordRecovery } = useAuth();
   const { currentPath, navigate } = useRouter();
@@ -70,20 +107,40 @@ function AppRoutes() {
     }
   }, [authLoading, isAuthenticated, isAuthPage, isPasswordRecovery, navigate]);
 
+  useEffect(() => {
+    if (!isAuthenticated || isPasswordRecovery) {
+      const authPath =
+        currentPath === '/signup' && !isPasswordRecovery ? '/signup' : '/login';
+      document.title = ROUTE_TITLES[authPath];
+      return;
+    }
+
+    document.title =
+      ROUTE_TITLES[currentPath] || 'PGA (PGuidesA) — Personal Guidance Platform';
+  }, [currentPath, isAuthenticated, isPasswordRecovery]);
+
   if (authLoading) {
     return <AuthLoadingScreen />;
   }
 
   if (!isAuthenticated || isPasswordRecovery) {
-    return currentPath === '/signup' && !isPasswordRecovery ? <Signup /> : <Login />;
+    return (
+      <Suspense fallback={<AuthLoadingScreen />}>
+        {currentPath === '/signup' && !isPasswordRecovery ? <Signup /> : <Login />}
+      </Suspense>
+    );
   }
 
   const ActivePage = PAGE_COMPONENTS[currentPath] || Dashboard;
 
   return (
-    <MainLayout>
-      <ActivePage />
-    </MainLayout>
+    <Suspense fallback={<AuthLoadingScreen />}>
+      <MainLayout>
+        <Suspense fallback={<PageLoadingFallback />}>
+          <ActivePage />
+        </Suspense>
+      </MainLayout>
+    </Suspense>
   );
 }
 

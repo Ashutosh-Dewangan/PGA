@@ -93,7 +93,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className={`flex flex-col gap-2 ${expanded ? 'w-full' : 'items-center'}`}>
+        <nav className={`flex flex-col gap-1.5 flex-1 overflow-y-auto pr-0.5 ${expanded ? 'w-full' : 'items-center'}`}>
           {PRIMARY_NAV_ITEMS.map((item) => renderNavButton(item, expanded))}
         </nav>
 

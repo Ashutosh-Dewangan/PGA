@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PGA (PGuidesA) — Quality, Accessibility & Performance Audit Report</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: linear-gradient(135deg, #F4E7F8, #F2DDDC, #C3C7F4); color: #3A274B; margin: 0; padding: 28px; }
+    .wrap { max-width: 1280px; margin: 0 auto; space-y: 24px; }
+    header, .card { background: rgba(255,255,255,0.92); border: 1px solid rgba(200,168,233,0.4); border-radius: 18px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(91,65,112,0.08); }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 0; font-size: 15px; }
+    .muted { color: #6E5C7E; font-size: 12px; margin: 4px 0 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 14px; }
+    .kpi { background: #F4E7F8; border-radius: 12px; padding: 12px 14px; }
+    .kpi strong { display: block; font-size: 22px; }
+    .lh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pill { background: #C8A8E9; color: #3A274B; font-weight: 700; font-size: 11px; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; }
+    .score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+    .score-box { background: #FAF6FC; border: 1px solid #E9DCF3; border-radius: 10px; padding: 8px; text-align: center; }
+    .score-num { font-size: 20px; font-weight: 800; }
+    .score-lbl { font-size: 11px; color: #6E5C7E; }
+    .metric-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; background: #F4E7F8; padding: 8px 12px; border-radius: 10px; }
+    .sublist { margin-top: 10px; font-size: 12px; }
+    .sublist ul { margin: 6px 0 0; padding-left: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(200,168,233,0.3); vertical-align: top; }
+    th { background: #F4E7F8; font-weight: 700; position: sticky; top: 0; }
+    .table-wrap { overflow-x: auto; max-height: 520px; }
+    .ok { color: #1f7a4c; font-weight: 700; }
+    .bad { color: #b91c1c; font-weight: 700; }
+    .sev { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+    .sev-critical { background: #fee2e2; color: #991b1b; }
+    .sev-high { background: #ffedd5; color: #9a3412; }
+    .sev-medium { background: #fef3c7; color: #92400e; }
+    .sev-low { background: #e0e7ff; color: #3730a3; }
+    .alert { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 10px; font-size: 12px; margin-top: 8px; }
+    code { font-family: Consolas, monospace; font-size: 11px; background: rgba(200,168,233,0.18); padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>PGA (PGuidesA) — Quality, Accessibility &amp; Performance Audit Report</h1>
+      <p class="muted">Target: http://localhost:5173 (Production Vite preview (frontend/dist) + Local Express (:5000)) · Generated: 2026-12-12T18:42:39.493Z · Note: Lighthouse figures are synthetic lab measurements, not real-user CrUX telemetry.</p>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="muted">Routes &amp; Views Audited</span><strong>13</strong></div>
+        <div class="kpi"><span class="muted">Route × Viewport Checks</span><strong>39</strong></div>
+        <div class="kpi"><span class="muted">Total Findings</span><strong>2</strong></div>
+        <div class="kpi"><span class="muted">Critical / High</span><strong>0 / 0</strong></div>
+        <div class="kpi"><span class="muted">Medium / Low</span><strong>1 / 1</strong></div>
+        <div class="kpi"><span class="muted">Unique Axe Rules Failed</span><strong>0</strong></div>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Severity-Classified Findings</h2>
+      <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Category</th><th>Issue</th><th>Scope</th><th>Observed Evidence</th></tr></thead><tbody>
+      <tr>
+        <td><span class="sev sev-medium">Medium</span></td>
+        <td><strong>Synthetic Performance</strong></td>
+        <td>Lighthouse Performance score below 80 (72)</td>
+        <td>Public Login (Desktop)</td>
+        <td>FCP=1.9 s, LCP=3.2 s, TBT=20 ms, CLS=0.001. Bottlenecks: render-blocking-resources, unused-javascript, mainthread-work-breakdown, bootup-time</td>
+      </tr>
+      <tr>
+        <td><span class="sev sev-low">Low</span></td>
+        <td><strong>Routing / UX</strong></td>
+        <td>Journal, Notes, and Reflections lack dedicated direct URLs</td>
+        <td>/journal, /notes, /reflections</td>
+        <td>All three live as internal tabs inside /space; navigating directly to /journal resolves to /dashboard (rendered via fallback) instead.</td>
+      </tr></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Synthetic Lighthouse Audits (Desktop &amp; Mobile)</h2>
+      <p class="muted">Measured locally against the production Vite build preview using headless Chromium synthetic throttling (not CrUX field metrics).</p>
+      <div class="lh-grid" style="margin-top:12px;">
+        <div class="card">
+          <div class="card-head">
+            <h3>Public Login (Mobile)</h3>
+            <span class="pill">mobile</span>
+          </div>
+          <p class="muted">http://localhost:5173/login</p>
+          
+          <div class="score-grid">
+            
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">93</div>
+                  <div class="score-lbl">Performance</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">94</div>
+                  <div class="score-lbl">Accessibility</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">100</div>
+                  <div class="score-lbl">Best Practices</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">91</div>
+                  <div class="score-lbl">SEO</div>
+                </div>
+          </div>
+          <div class="metric-row">
+            <span><strong>FCP:</strong> 2.0 s</span>
+            <span><strong>LCP:</strong> 3.0 s</span>
+            <span><strong>TBT:</strong> 10 ms</span>
+            <span><strong>CLS:</strong> 0.004</span>
+          </div>
+          <div class="sublist"><strong>Top Bottlenecks / Diagnostics:</strong><ul><li><code>render-blocking-resources</code> — Eliminate render-blocking resources (Est savings of 150 ms)</li><li><code>unused-javascript</code> — Reduce unused JavaScript (Est savings of 89 KiB)</li></ul></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Public Login (Desktop)</h3>
+            <span class="pill">desktop</span>
+          </div>
+          <p class="muted">http://localhost:5173/login</p>
+          
+          <div class="score-grid">
+            
+                <div class="score-box">
+                  <div class="score-num" style="color:#b45309">72</div>
+                  <div class="score-lbl">Performance</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">94</div>
+                  <div class="score-lbl">Accessibility</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">100</div>
+                  <div class="score-lbl">Best Practices</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">91</div>
+                  <div class="score-lbl">SEO</div>
+                </div>
+          </div>
+          <div class="metric-row">
+            <span><strong>FCP:</strong> 1.9 s</span>
+            <span><strong>LCP:</strong> 3.2 s</span>
+            <span><strong>TBT:</strong> 20 ms</span>
+            <span><strong>CLS:</strong> 0.001</span>
+          </div>
+          <div class="sublist"><strong>Top Bottlenecks / Diagnostics:</strong><ul><li><code>render-blocking-resources</code> — Eliminate render-blocking resources (Est savings of 150 ms)</li><li><code>unused-javascript</code> — Reduce unused JavaScript (Est savings of 89 KiB)</li><li><code>mainthread-work-breakdown</code> — Minimize main-thread work (5.0 s)</li><li><code>bootup-time</code> — Reduce JavaScript execution time (4.0 s)</li></ul></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Authenticated Dashboard (Mobile)</h3>
+            <span class="pill">mobile</span>
+          </div>
+          <p class="muted">http://localhost:5173/dashboard</p>
+          
+          <div class="score-grid">
+            
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">100</div>
+                  <div class="score-lbl">Performance</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">95</div>
+                  <div class="score-lbl">Accessibility</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">100</div>
+                  <div class="score-lbl">Best Practices</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">91</div>
+                  <div class="score-lbl">SEO</div>
+                </div>
+          </div>
+          <div class="metric-row">
+            <span><strong>FCP:</strong> 0.9 s</span>
+            <span><strong>LCP:</strong> 0.9 s</span>
+            <span><strong>TBT:</strong> 40 ms</span>
+            <span><strong>CLS:</strong> 0.004</span>
+          </div>
+          <div class="sublist"><strong>Top Bottlenecks / Diagnostics:</strong><ul><li><code>render-blocking-resources</code> — Eliminate render-blocking resources (Est savings of 150 ms)</li></ul></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Authenticated Dashboard (Desktop)</h3>
+            <span class="pill">desktop</span>
+          </div>
+          <p class="muted">http://localhost:5173/dashboard</p>
+          
+          <div class="score-grid">
+            
+                <div class="score-box">
+                  <div class="score-num" style="color:#b45309">84</div>
+                  <div class="score-lbl">Performance</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">95</div>
+                  <div class="score-lbl">Accessibility</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">100</div>
+                  <div class="score-lbl">Best Practices</div>
+                </div>
+                <div class="score-box">
+                  <div class="score-num" style="color:#1f7a4c">91</div>
+                  <div class="score-lbl">SEO</div>
+                </div>
+          </div>
+          <div class="metric-row">
+            <span><strong>FCP:</strong> 0.9 s</span>
+            <span><strong>LCP:</strong> 2.6 s</span>
+            <span><strong>TBT:</strong> 50 ms</span>
+            <span><strong>CLS:</strong> 0.001</span>
+          </div>
+          <div class="sublist"><strong>Top Bottlenecks / Diagnostics:</strong><ul><li><code>render-blocking-resources</code> — Eliminate render-blocking resources (Est savings of 150 ms)</li></ul></div>
+        </div></div>
+    </section>
+
+    <section class="card">
+      <h2>Accessibility Violations (axe-core WCAG 2.0/2.1 A &amp; AA)</h2>
+      <p class="ok">Zero axe-core WCAG 2.0/2.1 A/AA violations detected.</p>
+    </section>
+
+    <section class="card">
+      <h2>Route Inventory &amp; Responsive Matrix (1440×900, 768×1024, 390×844)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Route / View</th><th>Viewport</th><th>Render</th><th>document.title</th><th>Horizontal Overflow</th><th>Clipped Text Nodes</th><th>Console Errors</th><th>Failed Requests</th><th>Broken Assets</th><th>Axe Rules</th><th>Total Runtime Issues</th>
+            </tr>
+          </thead>
+          <tbody>
+        <tr>
+          <td><strong>Login</strong><br/><span class="muted">/login</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Sign In — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Signup</strong><br/><span class="muted">/signup</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Create Account — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Login</strong><br/><span class="muted">/login</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Sign In — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Signup</strong><br/><span class="muted">/signup</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Create Account — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Login</strong><br/><span class="muted">/login</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Sign In — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Signup</strong><br/><span class="muted">/signup</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Create Account — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Dashboard</strong><br/><span class="muted">/dashboard</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Dashboard — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>AI Companion</strong><br/><span class="muted">/companion</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>AI Companion — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Journal</strong><br/><span class="muted">/space (Journal)</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Notes</strong><br/><span class="muted">/space (Notes)</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Daily Reflection</strong><br/><span class="muted">/space (Daily Reflection)</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Goals</strong><br/><span class="muted">/goals</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Goals — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Progress / Mood</strong><br/><span class="muted">/progress</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Progress &amp; Mood Analytics — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Learn &amp; Grow</strong><br/><span class="muted">/learn</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Learn &amp; Grow — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Take a Break</strong><br/><span class="muted">/break</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Take a Break — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Find Support</strong><br/><span class="muted">/support</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Find Support — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Settings</strong><br/><span class="muted">/settings</span></td>
+          <td>1440x900</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Settings &amp; Profile — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Dashboard</strong><br/><span class="muted">/dashboard</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Dashboard — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>AI Companion</strong><br/><span class="muted">/companion</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>AI Companion — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Journal</strong><br/><span class="muted">/space (Journal)</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Notes</strong><br/><span class="muted">/space (Notes)</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Daily Reflection</strong><br/><span class="muted">/space (Daily Reflection)</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Goals</strong><br/><span class="muted">/goals</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Goals — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Progress / Mood</strong><br/><span class="muted">/progress</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Progress &amp; Mood Analytics — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Learn &amp; Grow</strong><br/><span class="muted">/learn</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Learn &amp; Grow — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Take a Break</strong><br/><span class="muted">/break</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Take a Break — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Find Support</strong><br/><span class="muted">/support</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Find Support — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Settings</strong><br/><span class="muted">/settings</span></td>
+          <td>768x1024</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Settings &amp; Profile — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Dashboard</strong><br/><span class="muted">/dashboard</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Dashboard — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>AI Companion</strong><br/><span class="muted">/companion</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>AI Companion — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Journal</strong><br/><span class="muted">/space (Journal)</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Notes</strong><br/><span class="muted">/space (Notes)</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Space — Daily Reflection</strong><br/><span class="muted">/space (Daily Reflection)</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Space — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Goals</strong><br/><span class="muted">/goals</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Goals — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>My Progress / Mood</strong><br/><span class="muted">/progress</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>My Progress &amp; Mood Analytics — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Learn &amp; Grow</strong><br/><span class="muted">/learn</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Learn &amp; Grow — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Take a Break</strong><br/><span class="muted">/break</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Take a Break — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Find Support</strong><br/><span class="muted">/support</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Find Support — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Settings</strong><br/><span class="muted">/settings</span></td>
+          <td>390x844</td>
+          <td><span class="ok">OK</span></td>
+          <td><code>Settings &amp; Profile — PGA (PGuidesA)</code></td>
+          <td><span class="ok">None</span></td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td>0</td>
+          <td><span class="ok">0</span></td>
+        </tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Interactive Responsive Checks (Modals, Global Music Player, Heading Hierarchy &amp; Keyboard Navigation)</h2>
+      <div class="sublist">
+        <ul>
+          <li><strong>My Goals Modal Viewport Fit (1440x900):</strong> <span class="ok">PASS</span> — Dialog fits cleanly (512x465).</li><li><strong>Global Music Player &amp; Mobile Drawer Layering (1440x900):</strong> <span class="ok">PASS</span> — miniVisible=true, fitsWidth=true, overflow=false, drawerAccessible=true</li><li><strong>Skip Link &amp; Keyboard Tab Focus Order (1440x900):</strong> <span class="ok">PASS</span> — First 6 Tab stops: a -&gt; button -&gt; button -&gt; button -&gt; button -&gt; button; skipLinkVisibleOnFocus=true; skipJumpedToMain=true</li><li><strong>My Goals Modal Viewport Fit (768x1024):</strong> <span class="ok">PASS</span> — Dialog fits cleanly (512x465).</li><li><strong>Global Music Player &amp; Mobile Drawer Layering (768x1024):</strong> <span class="ok">PASS</span> — miniVisible=true, fitsWidth=true, overflow=false, drawerAccessible=true</li><li><strong>My Goals Modal Viewport Fit (390x844):</strong> <span class="ok">PASS</span> — Dialog fits cleanly (358x603).</li><li><strong>Global Music Player &amp; Mobile Drawer Layering (390x844):</strong> <span class="ok">PASS</span> — miniVisible=true, fitsWidth=true, overflow=false, drawerAccessible=true</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

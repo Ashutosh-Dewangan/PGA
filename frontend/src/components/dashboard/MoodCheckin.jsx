@@ -59,7 +59,7 @@ export function MoodCheckin() {
     <>
       <section className="panel trends-panel flex flex-col justify-between">
         <div className="flex items-center justify-between mb-1">
-          <h3 className="!mb-0">Mood Trends</h3>
+          <h2 className="!mb-0">Mood Trends</h2>
           <button
             type="button"
             onClick={() => navigate('/progress')}
@@ -105,7 +105,7 @@ export function MoodCheckin() {
 
       <section className="panel mood-panel flex flex-col justify-between">
         <div className="flex items-center justify-between mb-1">
-          <h3 className="!mb-0">Mood Distribution</h3>
+          <h2 className="!mb-0">Mood Distribution</h2>
           <button
             type="button"
             onClick={() => navigate('/progress')}

@@ -12,9 +12,9 @@ export function MusicPlayer() {
       className="panel music-panel justify-between text-[#3A274B]"
     >
       <div className="w-full flex items-center justify-between gap-2">
-        <h3 className="!mb-0 text-[#3A274B]">
+        <h2 className="!mb-0 text-[#3A274B]">
           <Music2 size={18} /> Curated Music
-        </h3>
+        </h2>
         <span className="px-2 py-0.5 rounded-full bg-white/75 text-[10px] font-extrabold text-[#5E4B70] shrink-0">
           {selectedPlaylist.provider}
         </span>

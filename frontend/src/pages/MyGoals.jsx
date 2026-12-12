@@ -312,9 +312,9 @@ function MyGoals() {
           <div className="w-12 h-12 rounded-2xl bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <Target size={22} />
           </div>
-          <h3 className="text-base font-extrabold mb-1">
+          <h2 className="text-base font-extrabold mb-1">
             {goals.length === 0 ? 'No goals created yet' : 'No goals match these filters'}
-          </h3>
+          </h2>
           <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] mb-4">
             Break your aspirations into clear Academic, Career, Fitness, or Personal goals.
           </p>
@@ -363,13 +363,13 @@ function MyGoals() {
                     </button>
                   </div>
 
-                  <h3
+                  <h2
                     className={`text-base font-extrabold mb-1 ${
                       goal.completed ? 'line-through opacity-70' : ''
                     }`}
                   >
                     {goal.title}
-                  </h3>
+                  </h2>
 
                   {goal.description && (
                     <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] m-0 leading-relaxed">

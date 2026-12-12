@@ -13,6 +13,10 @@ export function MainLayout({ children }) {
 
   return (
     <div className={dark ? 'dashboard dark' : 'dashboard'}>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <Sidebar
         expanded={sidebarExpanded}
         onToggleExpand={() => setSidebarExpanded((prev) => !prev)}
@@ -21,7 +25,9 @@ export function MainLayout({ children }) {
       />
 
       <main
-        className={`dashboard-main flex flex-col ${
+        id="main-content"
+        tabIndex={-1}
+        className={`dashboard-main flex flex-col outline-none ${
           isMusicPlayerOpen ? 'pb-24' : ''
         }`}
       >

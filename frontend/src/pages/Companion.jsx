@@ -216,7 +216,23 @@ function Companion() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/planner')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F4E7F8]/90 dark:bg-[#201B2B] border border-[#C8A8E9]/30 font-bold text-[#5E4B70] dark:text-[#E6D6F3] hover:brightness-95 transition"
+            >
+              <span>Open Daily Planner</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/journeys')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F2DDDC]/75 dark:bg-[#3A2F4B] border border-[#C8A8E9]/30 font-bold text-[#5E4B70] dark:text-[#E6D6F3] hover:brightness-95 transition"
+            >
+              <span>Guided Journeys</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setContextPanelOpen((o) => !o)}

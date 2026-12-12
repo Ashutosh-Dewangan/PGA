@@ -71,9 +71,9 @@ export function TaskList() {
   return (
     <section className="panel tasks-panel flex flex-col justify-between">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="!mb-0">
+        <h2 className="!mb-0">
           <CheckCircle2 size={18} /> Task List
-        </h3>
+        </h2>
         <form onSubmit={handleAdd} className="flex items-center gap-1">
           <input
             type="text"

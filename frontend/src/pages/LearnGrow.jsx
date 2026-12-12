@@ -255,7 +255,7 @@ function LearnGrow() {
           <div className="w-12 h-12 rounded-2xl bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <GraduationCap size={22} />
           </div>
-          <h3 className="text-base font-extrabold mb-1">No matching guides found</h3>
+          <h2 className="text-base font-extrabold mb-1">No matching guides found</h2>
           <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] mb-4">
             Try clearing your search or switching category filters.
           </p>
@@ -318,9 +318,9 @@ function LearnGrow() {
                     </div>
                   </div>
 
-                  <h3 className="text-base font-extrabold mb-1.5 leading-snug">
+                  <h2 className="text-base font-extrabold mb-1.5 leading-snug">
                     {article.title}
-                  </h3>
+                  </h2>
                   <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] leading-relaxed m-0">
                     {article.summary}
                   </p>

@@ -183,11 +183,11 @@ export function Journal() {
           <div className="w-12 h-12 rounded-2xl bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <BookOpen size={22} />
           </div>
-          <h3 className="text-base font-extrabold mb-1">
+          <h2 className="text-base font-extrabold mb-1">
             {journalEntries.length === 0
               ? 'Your private journal is empty'
               : 'No entries match your filter'}
-          </h3>
+          </h2>
           <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] max-w-md mx-auto mb-4">
             Capture thoughts, daily observations, or emotional check-ins privately in your account.
           </p>
@@ -202,9 +202,9 @@ export function Journal() {
               <Card key={entry.id} className="flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-base font-extrabold text-[#483957] dark:text-[#F4E7F8] m-0">
+                    <h2 className="text-base font-extrabold text-[#483957] dark:text-[#F4E7F8] m-0">
                       {entry.title}
-                    </h3>
+                    </h2>
                     <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[#5E4B70] dark:text-[#E3AADD]">
                       {moodMeta?.emoji || '🌿'} {entry.mood}
                     </span>

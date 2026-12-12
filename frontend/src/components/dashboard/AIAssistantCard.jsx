@@ -111,9 +111,9 @@ export function AIAssistantCard() {
     <section className="panel ai-panel">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h3 className="!mb-0">
+          <h2 className="!mb-0">
             <Sparkles size={18} /> AI Assistant
-          </h3>
+          </h2>
           {companionContextPrefs.enabled && (
             <span className="px-1.5 py-0.5 rounded-full bg-[#F4E7F8] dark:bg-[#3A2F4B] text-[9px] font-bold text-[#6B4894] dark:text-[#E3AADD] shrink-0">
               Context On

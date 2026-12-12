@@ -186,9 +186,9 @@ function TakeBreak() {
         <Card gradient className="flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+              <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
                 <Wind size={18} /> Guided Breathing
-              </h3>
+              </h2>
               <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] m-0 mt-0.5">
                 4s inhale · 4s hold · 6s slow exhale
               </p>
@@ -254,9 +254,9 @@ function TakeBreak() {
         {/* Focus Timer (Pomodoro) */}
         <Card className="flex flex-col justify-between gap-4">
           <div>
-            <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+            <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
               <Timer size={18} /> Pomodoro Focus & Break Timer
-            </h3>
+            </h2>
             <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] m-0 mt-0.5">
               Alternate calm deep work with intentional rest.
             </p>
@@ -325,9 +325,9 @@ function TakeBreak() {
         {/* 5-4-3-2-1 Grounding */}
         <Card className="lg:col-span-2">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+            <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
               <Eye size={18} /> 5-4-3-2-1 Grounding Exercise
-            </h3>
+            </h2>
             <button
               type="button"
               onClick={() => setGroundingDone([])}
@@ -378,9 +378,9 @@ function TakeBreak() {
         <div className="space-y-4">
           <Card>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-extrabold flex items-center gap-1.5 m-0">
+              <h2 className="text-sm font-extrabold flex items-center gap-1.5 m-0">
                 <Sparkles size={16} /> Mindful Pause Prompt
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => setPromptIdx((i) => (i + 1) % RELAXING_PROMPTS.length)}
@@ -396,9 +396,9 @@ function TakeBreak() {
           </Card>
 
           <Card>
-            <h3 className="text-sm font-extrabold flex items-center gap-1.5 mb-2">
+            <h2 className="text-sm font-extrabold flex items-center gap-1.5 mb-2">
               <Heart size={16} className="text-[#9E5278] dark:text-[#F6BCBA]" /> Quick Gratitude Activity
-            </h3>
+            </h2>
             <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] mb-2.5">
               Jot down one small thing you appreciate — it saves to Today&apos;s Reflection in My Space.
             </p>

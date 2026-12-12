@@ -29,9 +29,9 @@ export function FocusTimer() {
   return (
     <section className="panel timer-panel flex flex-col justify-between">
       <div className="flex items-center justify-between">
-        <h3 className="!mb-0">
+        <h2 className="!mb-0">
           <Timer size={18} /> Focus Timer
-        </h3>
+        </h2>
         <button
           type="button"
           onClick={() => navigate('/break')}

@@ -17,9 +17,13 @@ const PAGE_META = {
     eyebrow: 'YOUR PERSONAL SPACE',
     subtitle: "What's rolling today?",
   },
+  '/planner': {
+    eyebrow: 'AI DAILY PLANNER',
+    subtitle: 'Arrange a humane, realistic schedule around tasks, goals, and breaks',
+  },
   '/companion': {
     eyebrow: 'GUIDED CONVERSATIONS',
-    subtitle: 'Reflect, organize thoughts, or plan calmly (Prototype Mock AI)',
+    subtitle: 'Reflect, organize thoughts, or plan calmly',
   },
   '/space': {
     eyebrow: 'PRIVATE SANCTUARY',
@@ -32,6 +36,14 @@ const PAGE_META = {
   '/progress': {
     eyebrow: 'PERSONAL ANALYTICS',
     subtitle: 'Observe mood check-ins, goal trends, and daily habits',
+  },
+  '/insights': {
+    eyebrow: 'WEEKLY PERSONAL INSIGHTS',
+    subtitle: 'Review weekly wins, comparisons, and calm suggestions',
+  },
+  '/journeys': {
+    eyebrow: 'GUIDED PERSONAL JOURNEYS',
+    subtitle: 'Step-by-step daily programmes for habits, clarity, and reflection',
   },
   '/learn': {
     eyebrow: 'CURATED GUIDES',
@@ -99,10 +111,13 @@ const notifications = Array.isArray(notificationData)
     currentPath === '/dashboard'
       ? `${getTimeGreeting()}, ${firstName}!`
       : {
+          '/planner': 'Daily Planner',
           '/companion': 'AI Companion',
           '/space': 'My Space',
           '/goals': 'My Goals',
           '/progress': 'My Progress',
+          '/insights': 'Weekly Insights',
+          '/journeys': 'Guided Journeys',
           '/learn': 'Learn & Grow',
           '/break': 'Take a Break',
           '/support': 'Find Support',
@@ -143,12 +158,19 @@ const notifications = Array.isArray(notificationData)
               setNotifOpen((o) => !o);
               setProfileOpen(false);
             }}
-            aria-label="Notifications"
             className="theme-button relative flex items-center justify-center hover:scale-[1.02] transition"
           >
-            <Bell size={19} />
+            <Bell size={19} aria-hidden="true" />
+            <span className="sr-only">
+              {unreadCount > 0
+                ? `Notifications (${unreadCount} unread)`
+                : 'Notifications'}
+            </span>
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E3AADD] text-[#3A274B] text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E3AADD] text-[#3A274B] text-[10px] font-extrabold flex items-center justify-center shadow-xs"
+              >
                 {unreadCount}
               </span>
             )}
@@ -231,10 +253,10 @@ const notifications = Array.isArray(notificationData)
               setProfileOpen((o) => !o);
               setNotifOpen(false);
             }}
-            aria-label="User profile menu"
             className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-xl border border-[#C8A8E9]/30 bg-white/80 dark:bg-[#30273D]/90 text-[#483957] dark:text-[#F4E7F8] hover:bg-white dark:hover:bg-[#3A2F4B] transition"
           >
             <span
+              aria-hidden="true"
               className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold text-[#3A274B]"
               style={{
                 background:
@@ -244,6 +266,7 @@ const notifications = Array.isArray(notificationData)
               {initials}
             </span>
             <span className="hidden sm:inline text-xs font-bold">{firstName}</span>
+            <span className="sr-only">User profile menu</span>
           </button>
 
           {profileOpen && (

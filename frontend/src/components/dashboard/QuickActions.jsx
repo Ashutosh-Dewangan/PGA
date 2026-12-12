@@ -13,7 +13,7 @@ export function QuickActions() {
 
   return (
     <section className="self-help">
-      <h3>Self Help</h3>
+      <h2>Self Help</h2>
       <div className="help-tags">
         {SELF_HELP_ITEMS.map((item, i) => (
           <button

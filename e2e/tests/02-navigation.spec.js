@@ -7,10 +7,13 @@ import {
 
 const SIDEBAR_ROUTES = [
   { label: 'Dashboard', path: '/dashboard', headingPattern: /Good (Morning|Afternoon|Evening)/i },
+  { label: 'Daily Planner', path: '/planner', headingPattern: /^Daily Planner$/ },
   { label: 'AI Companion', path: '/companion', headingPattern: /^AI Companion$/ },
   { label: 'My Space', path: '/space', headingPattern: /^My Space$/ },
   { label: 'My Goals', path: '/goals', headingPattern: /^My Goals$/ },
   { label: 'My Progress', path: '/progress', headingPattern: /^My Progress$/ },
+  { label: 'Weekly Insights', path: '/insights', headingPattern: /^Weekly Insights$/ },
+  { label: 'Journeys', path: '/journeys', headingPattern: /^Guided Journeys$/ },
   { label: 'Learn & Grow', path: '/learn', headingPattern: /^Learn & Grow$/ },
   { label: 'Take a Break', path: '/break', headingPattern: /^Take a Break$/ },
   { label: 'Find Support', path: '/support', headingPattern: /^Find Support$/ },
@@ -18,7 +21,7 @@ const SIDEBAR_ROUTES = [
 ];
 
 test.describe('Dashboard Navigation, Theme Persistence & Support Directory', () => {
-  test('navigates across all 9 PGA sections with active sidebar state and support FAQs', async ({
+  test('navigates across all 12 PGA sections with active sidebar state and support FAQs', async ({
     page,
   }, testInfo) => {
     const errors = trackPageErrors(page);

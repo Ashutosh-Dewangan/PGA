@@ -49,6 +49,21 @@ import {
   fetchUserLearning,
   upsertLearningProgressForUser,
 } from '../services/pgaDataService';
+import {
+  loadAllDailyPlansForUser,
+  saveDailyPlanForUser,
+  requestAiDailyPlan,
+} from '../services/plannerService';
+import {
+  loadWeeklyInsightsForUser,
+  saveWeeklyInsightForUser,
+  requestWeeklyInsightsApi,
+} from '../services/insightsService';
+import {
+  loadUserJourneysForUser,
+  createUserJourneyEnrolment,
+  updateUserJourneyEnrolment,
+} from '../services/journeysService';
 
 const DEFAULT_SETTINGS = {
   language: 'English (India)',
@@ -218,6 +233,33 @@ export function AppDataProvider({ children }) {
   const [musicExpandedByOwner, setMusicExpandedByOwner] = useState({});
   const [musicExpandedViewByOwner, setMusicExpandedViewByOwner] = useState({});
 
+  // Phase 12, 13, 14 user-isolated states
+  const [dailyPlansState, setDailyPlansState] = useState({
+    ownerId: null,
+    plansByDate: {},
+    storageMode: 'supabase',
+    error: '',
+    refreshing: false,
+  });
+
+  const [weeklyInsightsState, setWeeklyInsightsState] = useState({
+    ownerId: null,
+    reports: [],
+    storageMode: 'supabase',
+    error: '',
+    refreshing: false,
+  });
+
+  const [insightsPrivacyByOwner, setInsightsPrivacyByOwner] = useState({});
+
+  const [userJourneysState, setUserJourneysState] = useState({
+    ownerId: null,
+    items: [],
+    storageMode: 'supabase',
+    error: '',
+    refreshing: false,
+  });
+
   // Load all Supabase-backed user data whenever authenticated user changes
   useEffect(() => {
     if (!userId) return undefined;
@@ -268,6 +310,73 @@ export function AppDataProvider({ children }) {
     runLoader(fetchUserReflections, setReflectionsState, 'Could not load reflections.');
     runLoader(fetchUserConversations, setConversationsState, 'Could not load AI conversations.');
     loadLearning();
+
+    const loadPhase12to14 = async () => {
+      try {
+        const res = await loadAllDailyPlansForUser(userId);
+        if (!active || userIdRef.current !== userId) return;
+        setDailyPlansState({
+          ownerId: userId,
+          plansByDate: res.plansByDate,
+          storageMode: res.storageMode,
+          error: '',
+          refreshing: false,
+        });
+      } catch (err) {
+        if (!active || userIdRef.current !== userId) return;
+        setDailyPlansState((prev) => ({
+          ownerId: userId,
+          plansByDate: prev.ownerId === userId ? prev.plansByDate : {},
+          storageMode: 'local',
+          error: formatSupabaseError(err, 'Could not load daily plans.'),
+          refreshing: false,
+        }));
+      }
+
+      try {
+        const res = await loadWeeklyInsightsForUser(userId);
+        if (!active || userIdRef.current !== userId) return;
+        setWeeklyInsightsState({
+          ownerId: userId,
+          reports: res.reports,
+          storageMode: res.storageMode,
+          error: '',
+          refreshing: false,
+        });
+      } catch (err) {
+        if (!active || userIdRef.current !== userId) return;
+        setWeeklyInsightsState((prev) => ({
+          ownerId: userId,
+          reports: prev.ownerId === userId ? prev.reports : [],
+          storageMode: 'local',
+          error: formatSupabaseError(err, 'Could not load weekly insights.'),
+          refreshing: false,
+        }));
+      }
+
+      try {
+        const res = await loadUserJourneysForUser(userId);
+        if (!active || userIdRef.current !== userId) return;
+        setUserJourneysState({
+          ownerId: userId,
+          items: res.journeys,
+          storageMode: res.storageMode,
+          error: '',
+          refreshing: false,
+        });
+      } catch (err) {
+        if (!active || userIdRef.current !== userId) return;
+        setUserJourneysState((prev) => ({
+          ownerId: userId,
+          items: prev.ownerId === userId ? prev.items : [],
+          storageMode: 'local',
+          error: formatSupabaseError(err, 'Could not load guided journeys.'),
+          refreshing: false,
+        }));
+      }
+    };
+
+    loadPhase12to14();
 
     return () => {
       active = false;
@@ -354,6 +463,76 @@ export function AppDataProvider({ children }) {
   );
   const learningError =
     userId && learningCloudState.ownerId === userId ? learningCloudState.error : '';
+
+  const dailyPlansByDate = useMemo(
+    () => (userId && dailyPlansState.ownerId === userId ? dailyPlansState.plansByDate : {}),
+    [userId, dailyPlansState]
+  );
+  const dailyPlannerLoading = Boolean(
+    userId && (dailyPlansState.ownerId !== userId || dailyPlansState.refreshing)
+  );
+  const dailyPlannerError =
+    userId && dailyPlansState.ownerId === userId ? dailyPlansState.error : '';
+  const dailyPlannerStorageMode =
+    userId && dailyPlansState.ownerId === userId ? dailyPlansState.storageMode : 'supabase';
+
+  const weeklyInsightsReports = useMemo(
+    () => (userId && weeklyInsightsState.ownerId === userId ? weeklyInsightsState.reports : []),
+    [userId, weeklyInsightsState]
+  );
+  const weeklyInsightsLoading = Boolean(
+    userId && (weeklyInsightsState.ownerId !== userId || weeklyInsightsState.refreshing)
+  );
+  const weeklyInsightsError =
+    userId && weeklyInsightsState.ownerId === userId ? weeklyInsightsState.error : '';
+  const weeklyInsightsStorageMode =
+    userId && weeklyInsightsState.ownerId === userId
+      ? weeklyInsightsState.storageMode
+      : 'supabase';
+
+  const insightsPrivacyPrefs = useMemo(() => {
+    if (!userId) return { includeMood: false, includeJournal: false };
+    if (insightsPrivacyByOwner[userId]) return insightsPrivacyByOwner[userId];
+    const stored = readStorage(`pga_insights_privacy_${userId}`, null);
+    return {
+      includeMood: stored?.includeMood === true,
+      includeJournal: stored?.includeJournal === true,
+    };
+  }, [userId, insightsPrivacyByOwner]);
+
+  const setInsightsPrivacyPrefs = useCallback(
+    (updater) => {
+      if (!userId) return;
+      setInsightsPrivacyByOwner((prev) => {
+        const current =
+          prev[userId] ||
+          readStorage(`pga_insights_privacy_${userId}`, {
+            includeMood: false,
+            includeJournal: false,
+          });
+        const nextRaw = typeof updater === 'function' ? updater(current) : updater;
+        const next = {
+          includeMood: nextRaw?.includeMood === true,
+          includeJournal: nextRaw?.includeJournal === true,
+        };
+        writeStorage(`pga_insights_privacy_${userId}`, next);
+        return { ...prev, [userId]: next };
+      });
+    },
+    [userId]
+  );
+
+  const userJourneys = useMemo(
+    () => (userId && userJourneysState.ownerId === userId ? userJourneysState.items : []),
+    [userId, userJourneysState]
+  );
+  const userJourneysLoading = Boolean(
+    userId && (userJourneysState.ownerId !== userId || userJourneysState.refreshing)
+  );
+  const userJourneysError =
+    userId && userJourneysState.ownerId === userId ? userJourneysState.error : '';
+  const userJourneysStorageMode =
+    userId && userJourneysState.ownerId === userId ? userJourneysState.storageMode : 'supabase';
 
   const companionContextPrefs = useMemo(() => {
     if (!userId) return DEFAULT_COMPANION_CONTEXT_PREFS;
@@ -1192,6 +1371,251 @@ export function AppDataProvider({ children }) {
     setNotifications(INITIAL_NOTIFICATIONS);
   }, [setActivityLog, setNotifications]);
 
+  // -------------------------------------------------------------------------
+  // Phase 12, 13, 14 CRUD & AI actions (User-isolated)
+  // -------------------------------------------------------------------------
+  const saveDailyPlanForDate = useCallback(
+    async (planDate, planInput) => {
+      if (!userId) return { ok: false, error: 'Please sign in first.' };
+      try {
+        const res = await saveDailyPlanForUser(userId, { ...planInput, planDate });
+        if (userIdRef.current !== userId) return { ok: false };
+        setDailyPlansState((prev) => ({
+          ownerId: userId,
+          plansByDate: {
+            ...(prev.ownerId === userId ? prev.plansByDate : {}),
+            [planDate]: res.plan,
+          },
+          storageMode: res.storageMode,
+          error: '',
+          refreshing: false,
+        }));
+        return { ok: true, plan: res.plan };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not save daily plan.');
+        setDailyPlansState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
+    },
+    [userId]
+  );
+
+  const generateDailyPlanForDate = useCallback(
+    async ({
+      accessToken,
+      planDate,
+      availableHours,
+      startTime,
+      endTime,
+      commitments,
+      preferences,
+    }) => {
+      if (!userId) return { ok: false, error: 'Please sign in first.' };
+      try {
+        const aiResult = await requestAiDailyPlan({
+          accessToken,
+          planDate,
+          availableHours,
+          startTime,
+          endTime,
+          commitments,
+          preferences,
+          tasks,
+          goals,
+        });
+
+        const saveRes = await saveDailyPlanForDate(planDate, {
+          planDate,
+          availableHours,
+          startTime,
+          endTime,
+          commitments,
+          preferences,
+          summary: aiResult.summary,
+          generationSource: aiResult.generationSource,
+          items: aiResult.activities,
+        });
+
+        if (!saveRes.ok) return saveRes;
+        return {
+          ok: true,
+          plan: saveRes.plan,
+          aiFallbackUsed: aiResult.aiFallbackUsed,
+          fallbackReason: aiResult.fallbackReason,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err?.message || 'Could not generate daily plan.',
+        };
+      }
+    },
+    [userId, tasks, goals, saveDailyPlanForDate]
+  );
+
+  const generateWeeklyInsightForWeek = useCallback(
+    async ({ accessToken, weekStart, weekEnd, currentStats, previousStats }) => {
+      if (!userId) return { ok: false, error: 'Please sign in first.' };
+      try {
+        const aiResult = await requestWeeklyInsightsApi({
+          accessToken,
+          weekStart,
+          weekEnd,
+          privacyPreferences: insightsPrivacyPrefs,
+          currentStats,
+          previousStats,
+        });
+
+        const saved = await saveWeeklyInsightForUser(userId, {
+          weekStart,
+          weekEnd,
+          aggregatedStats: currentStats,
+          report: aiResult.report,
+          privacySnapshot: insightsPrivacyPrefs,
+          generationSource: aiResult.generationSource,
+        });
+
+        if (userIdRef.current !== userId) return { ok: false };
+        setWeeklyInsightsState((prev) => {
+          const existing =
+            prev.ownerId === userId
+              ? prev.reports.filter((r) => r.weekStart !== weekStart)
+              : [];
+          const next = [saved.reportRecord, ...existing].sort((a, b) =>
+            b.weekStart.localeCompare(a.weekStart)
+          );
+          return {
+            ownerId: userId,
+            reports: next,
+            storageMode: saved.storageMode,
+            error: '',
+            refreshing: false,
+          };
+        });
+
+        return {
+          ok: true,
+          reportRecord: saved.reportRecord,
+          aiFallbackUsed: aiResult.aiFallbackUsed,
+          fallbackReason: aiResult.fallbackReason,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err?.message || 'Could not generate weekly report.',
+        };
+      }
+    },
+    [userId, insightsPrivacyPrefs]
+  );
+
+  const startJourney = useCallback(
+    async (journeyId) => {
+      if (!userId) return { ok: false, error: 'Please sign in first.' };
+      try {
+        const res = await createUserJourneyEnrolment(userId, journeyId);
+        if (userIdRef.current !== userId) return { ok: false };
+        setUserJourneysState((prev) => {
+          const list = prev.ownerId === userId ? prev.items : [];
+          const filtered = list.filter((i) => i.id !== res.enrolment.id);
+          return {
+            ownerId: userId,
+            items: [res.enrolment, ...filtered],
+            storageMode: res.storageMode,
+            error: '',
+            refreshing: false,
+          };
+        });
+        return { ok: true, enrolment: res.enrolment };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not start journey.');
+        setUserJourneysState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
+    },
+    [userId]
+  );
+
+  const applyJourneyUpdate = useCallback(
+    async (enrolmentId, patch) => {
+      if (!userId) return { ok: false, error: 'Please sign in first.' };
+      try {
+        const res = await updateUserJourneyEnrolment(userId, enrolmentId, patch);
+        if (userIdRef.current !== userId) return { ok: false };
+        setUserJourneysState((prev) => ({
+          ownerId: userId,
+          items: (prev.ownerId === userId ? prev.items : []).map((i) =>
+            i.id === enrolmentId ? res.enrolment : i
+          ),
+          storageMode: res.storageMode,
+          error: '',
+          refreshing: false,
+        }));
+        return { ok: true, enrolment: res.enrolment };
+      } catch (err) {
+        const message = formatSupabaseError(err, 'Could not update journey.');
+        setUserJourneysState((prev) => ({ ...prev, error: message }));
+        return { ok: false, error: message };
+      }
+    },
+    [userId]
+  );
+
+  const pauseJourney = useCallback(
+    (enrolmentId) => applyJourneyUpdate(enrolmentId, { status: 'paused' }),
+    [applyJourneyUpdate]
+  );
+
+  const resumeJourney = useCallback(
+    (enrolmentId) => applyJourneyUpdate(enrolmentId, { status: 'active' }),
+    [applyJourneyUpdate]
+  );
+
+  const abandonJourney = useCallback(
+    (enrolmentId) => applyJourneyUpdate(enrolmentId, { status: 'abandoned' }),
+    [applyJourneyUpdate]
+  );
+
+  const restartJourney = useCallback(
+    (journeyId) => startJourney(journeyId),
+    [startJourney]
+  );
+
+  const saveJourneyDayProgress = useCallback(
+    async ({ enrolmentId, dayNumber, durationDays, reflectionText, markComplete }) => {
+      const target = userJourneys.find((j) => j.id === enrolmentId);
+      if (!target) return { ok: false, error: 'Journey enrolment not found.' };
+
+      const nextResponses = {
+        ...(target.responses || {}),
+        [String(dayNumber)]: {
+          reflection: reflectionText,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+
+      const nextCompleted = markComplete
+        ? Array.from(new Set([...(target.completedDays || []), dayNumber])).sort(
+            (a, b) => a - b
+          )
+        : target.completedDays || [];
+
+      const allDone = nextCompleted.length >= durationDays;
+      const nextCurrentDay = markComplete
+        ? Math.min(durationDays, dayNumber + 1)
+        : dayNumber;
+
+      return applyJourneyUpdate(enrolmentId, {
+        responses: nextResponses,
+        completedDays: nextCompleted,
+        currentDay: nextCurrentDay,
+        status: allDone ? 'completed' : target.status === 'paused' ? 'active' : target.status,
+        completedAt: allDone ? new Date().toISOString() : target.completedAt,
+      });
+    },
+    [userJourneys, applyJourneyUpdate]
+  );
+
   const value = useMemo(
     () => ({
       tasks,
@@ -1273,6 +1697,29 @@ export function AppDataProvider({ children }) {
       markAllNotificationsRead,
       clearLocalData,
       restoreSampleData,
+      dailyPlansByDate,
+      dailyPlannerLoading,
+      dailyPlannerError,
+      dailyPlannerStorageMode,
+      saveDailyPlanForDate,
+      generateDailyPlanForDate,
+      weeklyInsightsReports,
+      weeklyInsightsLoading,
+      weeklyInsightsError,
+      weeklyInsightsStorageMode,
+      insightsPrivacyPrefs,
+      setInsightsPrivacyPrefs,
+      generateWeeklyInsightForWeek,
+      userJourneys,
+      userJourneysLoading,
+      userJourneysError,
+      userJourneysStorageMode,
+      startJourney,
+      pauseJourney,
+      resumeJourney,
+      abandonJourney,
+      restartJourney,
+      saveJourneyDayProgress,
     }),
     [
       tasks,
@@ -1354,6 +1801,29 @@ export function AppDataProvider({ children }) {
       markAllNotificationsRead,
       clearLocalData,
       restoreSampleData,
+      dailyPlansByDate,
+      dailyPlannerLoading,
+      dailyPlannerError,
+      dailyPlannerStorageMode,
+      saveDailyPlanForDate,
+      generateDailyPlanForDate,
+      weeklyInsightsReports,
+      weeklyInsightsLoading,
+      weeklyInsightsError,
+      weeklyInsightsStorageMode,
+      insightsPrivacyPrefs,
+      setInsightsPrivacyPrefs,
+      generateWeeklyInsightForWeek,
+      userJourneys,
+      userJourneysLoading,
+      userJourneysError,
+      userJourneysStorageMode,
+      startJourney,
+      pauseJourney,
+      resumeJourney,
+      abandonJourney,
+      restartJourney,
+      saveJourneyDayProgress,
     ]
   );
 

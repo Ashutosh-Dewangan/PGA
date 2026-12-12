@@ -16,9 +16,9 @@ const goals = Array.isArray(storedGoals) ? storedGoals : [];
   return (
     <section className="panel calendar-panel">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="!mb-0">
+        <h2 className="!mb-0">
           <CalendarDays size={18} /> {monthName}
-        </h3>
+        </h2>
         <button
           type="button"
           onClick={() => navigate('/goals')}

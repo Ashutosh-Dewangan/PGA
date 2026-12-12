@@ -201,7 +201,7 @@ export function Notes() {
           <div className="w-12 h-12 rounded-2xl bg-[#F2DDDC] dark:bg-[#3A2F4B] text-[#76569A] dark:text-[#E3AADD] flex items-center justify-center mx-auto mb-3">
             <StickyNote size={22} />
           </div>
-          <h3 className="text-base font-extrabold mb-1">No notes found</h3>
+          <h2 className="text-base font-extrabold mb-1">No notes found</h2>
           <p className="text-xs text-[#8E7E98] dark:text-[#C3B3CD] mb-4">
             Save study reminders, ideas, or life checklists and pin the most important ones.
           </p>
@@ -242,9 +242,9 @@ export function Notes() {
                     </button>
                   </div>
 
-                  <h3 className="text-sm font-extrabold mb-1.5 text-[#483957] dark:text-[#F4E7F8]">
+                  <h2 className="text-sm font-extrabold mb-1.5 text-[#483957] dark:text-[#F4E7F8]">
                     {note.title}
-                  </h3>
+                  </h2>
                   <p className="text-xs text-[#5E4B70] dark:text-[#D9CBE6] leading-relaxed whitespace-pre-line m-0">
                     {note.content}
                   </p>

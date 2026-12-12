@@ -119,9 +119,9 @@ function Settings() {
       {/* Profile */}
       <Card>
         <div className="flex items-center justify-between gap-2 mb-4">
-          <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+          <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
             <User size={18} /> Profile &amp; Personal Preferences
-          </h3>
+          </h2>
           {profileSaved && (
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F4E7F8] dark:bg-[#3A2F4B] text-xs font-bold text-[#4C7A57] dark:text-[#A8E6BA]">
               <Check size={14} /> Profile Saved
@@ -230,9 +230,9 @@ function Settings() {
       {/* Appearance & Notifications */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
-          <h3 className="text-base font-extrabold flex items-center gap-2 mb-3">
+          <h2 className="text-base font-extrabold flex items-center gap-2 mb-3">
             <Palette size={18} /> Appearance
-          </h3>
+          </h2>
           <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] mb-3">
             Choose your preferred visual theme. Saved automatically across visits.
           </p>
@@ -272,9 +272,9 @@ function Settings() {
         </Card>
 
         <Card>
-          <h3 className="text-base font-extrabold flex items-center gap-2 mb-3">
+          <h2 className="text-base font-extrabold flex items-center gap-2 mb-3">
             <Bell size={18} /> Notification &amp; Reminder Preferences
-          </h3>
+          </h2>
           <div className="space-y-2.5">
             {[
               {
@@ -326,9 +326,9 @@ function Settings() {
       {/* Privacy & Local Data + General */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="space-y-3">
-          <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+          <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
             <Shield size={18} /> Privacy &amp; Local Prototype Data
-          </h3>
+          </h2>
           <p className="text-xs text-[#6E5C7E] dark:text-[#C3B3CD] leading-relaxed m-0">
             In this frontend prototype, your journal entries, notes, reflections, goals, mood logs, and AI companion chats are stored strictly inside your browser&apos;s{' '}
             <code>localStorage</code>. Nothing is sent to an external server yet.
@@ -355,9 +355,9 @@ function Settings() {
         </Card>
 
         <Card className="space-y-4">
-          <h3 className="text-base font-extrabold flex items-center gap-2 m-0">
+          <h2 className="text-base font-extrabold flex items-center gap-2 m-0">
             <Globe size={18} /> General &amp; Account
-          </h3>
+          </h2>
 
           <div>
             <label htmlFor="settings-lang" className="block text-xs font-bold mb-1">
